@@ -1,8 +1,9 @@
 package jdbc;
 
+import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -16,6 +17,7 @@ import java.util.List;
 import clase.Entrenamiento;
 import clase.EstadoJugador;
 import clase.Jugador;
+import clase.Lesion;
 import clase.LocalizacionPartido;
 import clase.Partido;
 import clase.Posicion;
@@ -24,7 +26,8 @@ import java.sql.Types;
 
 
 // Todo lo que tiene que ver con la base de datos está en esta clase.
-// La BD es resources/db/hoopsmanager.db y su estructura está en resources/db/hoopsmanager.sql
+// La BD es resources/db/hoopsmanager.db (fuera del .jar, porque SQLite tiene que poder escribir en ella)
+// y su estructura está en hoopsmanager.sql, dentro de este mismo paquete (se mete en el .jar)
 //
 // Cada método sigue los mismos pasos que puso Unai el miercoles en clase
 //   1. Abrir la conexión con la base de datos
@@ -35,8 +38,11 @@ import java.sql.Types;
 
 public class GestorBD {
 
-	private static final String URL_BD = "jdbc:sqlite:resources/db/hoopsmanager.db";
-	private static final String RUTA_SCRIPT = "resources/db/hoopsmanager.sql";
+	private static final String CARPETA_BD = "resources/db";
+	private static final String URL_BD = "jdbc:sqlite:" + CARPETA_BD + "/hoopsmanager.db";
+	// El script está en el paquete jdbc, al lado de esta clase. Se lee con getResourceAsStream()
+	// para que funcione igual desde Eclipse que desde dentro del .jar
+	private static final String RUTA_SCRIPT = "hoopsmanager.sql";
 
 	// CARGAR EL DRIVER (se llama una vez, al arrancar la aplicación desde Main)
 	public static void cargarDriver() {
@@ -66,14 +72,22 @@ public class GestorBD {
 	// Ejecuta el script hoopsmanager.sql. Como usa CREATE TABLE IF NOT EXISTS,
 	// solo crea las tablas que falten y no borra nada.
 	public static boolean crearTablas() {
-		// Leer el script entero en un String
+		// Leer el script entero en un String (desde el paquete jdbc, no desde una carpeta del disco)
 		String script;
-		try {
-			script = Files.readString(Path.of(RUTA_SCRIPT));
+		try (InputStream in = GestorBD.class.getResourceAsStream(RUTA_SCRIPT)) {
+			if (in == null) {
+				System.err.println("No se ha encontrado el script " + RUTA_SCRIPT + " en el paquete jdbc");
+				return false;
+			}
+			script = new String(in.readAllBytes(), StandardCharsets.UTF_8);
 		} catch (IOException e) {
 			System.err.println("No se ha podido leer el script " + RUTA_SCRIPT + " " + e.getMessage());
 			return false;
 		}
+
+		// Si no existe la carpeta de la BD (por ejemplo al ejecutar el .jar en otra carpeta),
+		// se crea, porque SQLite crea el archivo .db pero no las carpetas
+		new File(CARPETA_BD).mkdirs();
 
 		try {
 			// 1. Abrir la conexión con la base de datos
@@ -595,6 +609,138 @@ public class GestorBD {
 
 		} catch (SQLException e) {
 			System.err.println("Ha habido un error de JDBC/SQL al eliminar el jugador " + e.getMessage());
+			return false;
+		}
+	}
+
+	//// ENFERMERÍA (LESIONES)
+	// CARGAR TODAS LAS LESIONES (SELECT)
+	// En la BD solo está el id del jugador (jugador_id), así que se recibe la lista de
+	// jugadores ya cargada para enlazar cada lesión con su objeto Jugador.
+	// Devuelve la lista ordenada por fecha de inicio. Si hay un error, la devuelve vacía.
+	public static List<Lesion> cargarLesiones(List<Jugador> jugadores) {
+		List<Lesion> lesiones = new ArrayList<>();
+
+		try {
+			// 1. Abrir la conexión con la base de datos
+			Connection conn = conectar();
+
+			// 2. Crear la sentencia SQL
+			PreparedStatement stmt = conn.prepareStatement(
+					"SELECT id, jugador_id, tipo_lesion, fecha_inicio, fecha_estimada_recuperacion, observaciones "
+							+ "FROM Lesion ORDER BY fecha_inicio, id;");
+
+			// 3. Ejecutar la sentencia SELECT
+			ResultSet rs = stmt.executeQuery();
+
+			// 4. Procesar los datos devueltos: cada vuelta del while es una fila
+			while (rs.next()) {
+				int id = rs.getInt("id");
+				int jugadorId = rs.getInt("jugador_id");
+				String tipoLesion = rs.getString("tipo_lesion");
+				LocalDate fechaInicio = LocalDate.parse(rs.getString("fecha_inicio")); // "2026-11-27" -> LocalDate
+				String observaciones = rs.getString("observaciones");
+
+				// La fecha de recuperación puede ser NULL (lesión sin fecha estimada)
+				LocalDate fechaRecuperacion = null;
+				String textoRecuperacion = rs.getString("fecha_estimada_recuperacion");
+				if (textoRecuperacion != null) {
+					fechaRecuperacion = LocalDate.parse(textoRecuperacion);
+				}
+
+				// Buscamos el jugador con ese id en la lista
+				Jugador jugador = null;
+				for (Jugador j : jugadores) {
+					if (j.getId() == jugadorId) {
+						jugador = j;
+					}
+				}
+
+				if (jugador != null) {
+					lesiones.add(new Lesion(id, jugador, tipoLesion, fechaInicio, fechaRecuperacion, observaciones));
+				}
+			}
+
+			// 5. Desconectar la BD
+			rs.close();
+			stmt.close();
+			conn.close();
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al cargar las lesiones " + e.getMessage());
+		}
+		return lesiones;
+	}
+
+	// INSERTAR UNA LESIÓN (INSERT)
+	// La BD le asigna el id (AUTOINCREMENT) y se lo guardamos al objeto con setId().
+	public static boolean insertarLesion(Lesion lesion) {
+		try {
+			// 1. Abrir la conexión con la base de datos
+			Connection conn = conectar();
+
+			// 2. Crear la sentencia SQL: cada ? se rellena después con un set...()
+			PreparedStatement stmt = conn.prepareStatement(
+					"INSERT INTO Lesion (jugador_id, tipo_lesion, fecha_inicio, fecha_estimada_recuperacion, observaciones) "
+							+ "VALUES (?, ?, ?, ?, ?);",
+					Statement.RETURN_GENERATED_KEYS); // para poder recuperar el id generado
+			stmt.setInt(1, lesion.getJugador().getId());
+			stmt.setString(2, lesion.getTipoLesion());
+			stmt.setString(3, lesion.getFechaInicio().toString()); // LocalDate -> "2026-11-27"
+			// Si no hay fecha estimada de recuperación se guarda NULL
+			if (lesion.getFechaEstimadaRecuperacion() != null) {
+				stmt.setString(4, lesion.getFechaEstimadaRecuperacion().toString());
+			} else {
+				stmt.setNull(4, Types.VARCHAR);
+			}
+			stmt.setString(5, lesion.getObservaciones());
+
+			// 3. Ejecutar la sentencia
+			stmt.executeUpdate();
+
+			// 4. Procesar los datos devueltos: el id que ha generado la BD
+			ResultSet rs = stmt.getGeneratedKeys();
+			if (rs.next()) {
+				lesion.setId(rs.getInt(1));
+			}
+
+			// 5. Desconectar la BD
+			rs.close();
+			stmt.close();
+			conn.close();
+			return true;
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al insertar la lesión " + e.getMessage());
+			return false;
+		}
+	}
+
+	// ELIMINAR UNA LESIÓN (DELETE)
+	// Se usa al dar de alta a un jugador: la lesión deja de estar en la enfermería.
+	public static boolean eliminarLesion(int id) {
+		try {
+			// 1. Abrir la conexión con la base de datos
+			Connection conn = conectar();
+
+			// 2. Crear la sentencia SQL
+			PreparedStatement stmt = conn.prepareStatement(
+					"DELETE FROM Lesion WHERE id = ?;");
+			stmt.setInt(1, id);
+
+			// 3. Ejecutar la sentencia: devuelve cuántas filas ha borrado
+			int filas = stmt.executeUpdate();
+
+			// 4. Procesar los datos devueltos: si no se ha borrado ninguna fila, ese id no existía
+			boolean eliminado = filas > 0;
+
+			// 5. Desconectar la BD
+			stmt.close();
+			conn.close();
+			return eliminado;
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al eliminar la lesión " + e.getMessage());
 			return false;
 		}
 	}

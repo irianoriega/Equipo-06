@@ -79,7 +79,7 @@ public class VentanaDashboard extends JFrame {
 	private PanelEstadisticas panelEstadisticas;
 
 	// Enfermería
-	private List<Lesion> lesiones = new ArrayList<>();
+	private List<Lesion> lesiones; // se cargan de la BD en el constructor
 	private DefaultTableModel modeloLesiones;
 	private JTable tablaLesiones;
 	private Thread hiloAltas;
@@ -92,7 +92,9 @@ public class VentanaDashboard extends JFrame {
 		this.partidos = partidos;
 		this.equipo = equipo;
 		this.entrenamientos = entrenamientos;
- 
+		// Lesiones: se cargan de la BD (cada lesión se enlaza con su jugador de la lista)
+		this.lesiones = GestorBD.cargarLesiones(jugadores);
+
 		setDefaultCloseOperation(EXIT_ON_CLOSE);
 		setSize(950, 650);
 		setLocationRelativeTo(null); // centrada en la pantalla
@@ -908,16 +910,23 @@ public class VentanaDashboard extends JFrame {
 	private void sincronizarLesiones() {
 		// 1) Quitamos las lesiones de jugadores que ya no están lesionados o ya no existen
 		for (int i = lesiones.size() - 1; i >= 0; i--) {
-			Jugador j = lesiones.get(i).getJugador();
+			Lesion l = lesiones.get(i);
+			Jugador j = l.getJugador();
 			if (!jugadores.contains(j) || j.getEstado() != EstadoJugador.LESIONADO) {
+				// También se borra de la BD (si el jugador se ha eliminado, sus lesiones ya
+				// se borraron en GestorBD.eliminarJugador y esto simplemente no borra nada)
+				GestorBD.eliminarLesion(l.getId());
 				lesiones.remove(i);
 			}
 		}
- 
+
 		// 2) Los jugadores lesionados que no tengan lesión registrada reciben una por defecto
 		for (Jugador j : jugadores) {
 			if (j.getEstado() == EstadoJugador.LESIONADO && buscarLesion(j) == null) {
-				lesiones.add(new Lesion(siguienteIdLesion(), j, "Sin especificar", LocalDate.now(), null, ""));
+				Lesion nueva = new Lesion(0, j, "Sin especificar", LocalDate.now(), null, "");
+				if (GestorBD.insertarLesion(nueva)) { // además le pone el id que genera la BD
+					lesiones.add(nueva);
+				}
 			}
 		}
 	}
@@ -929,16 +938,6 @@ public class VentanaDashboard extends JFrame {
 			}
 		}
 		return null;
-	}
- 
-	private int siguienteIdLesion() {
-		int max = 0;
-		for (Lesion l : lesiones) {
-			if (l.getId() > max) {
-				max = l.getId();
-			}
-		}
-		return max + 1;
 	}
  
 	/**
@@ -955,6 +954,10 @@ public class VentanaDashboard extends JFrame {
  
 			// Las lesiones sin fecha no se dan de alta solas
 			if (fecha != null && !fecha.isAfter(hoy)) {
+				// Primero se borra la lesión de la BD. Si falla, se deja para la siguiente vuelta del hilo
+				if (!GestorBD.eliminarLesion(l.getId())) {
+					continue;
+				}
 				l.getJugador().setEstado(EstadoJugador.DISPONIBLE);
 				GestorBD.actualizarJugador(l.getJugador()); // guardamos el nuevo estado en la BD
 				recuperados = recuperados + "- " + l.getJugador().getNombreCompleto() + "\n";
@@ -986,11 +989,15 @@ public class VentanaDashboard extends JFrame {
  
 		Lesion nueva = ventana.getResultado();
 		if (nueva != null) {
-			nueva.setId(siguienteIdLesion());
-			nueva.getJugador().setEstado(EstadoJugador.LESIONADO);
-			GestorBD.actualizarJugador(nueva.getJugador()); // guardamos el nuevo estado en la BD
-			lesiones.add(nueva);
-			actualizarTodo();
+			// Igual que en el roster: primero la BD y, si ha ido bien, la lista en memoria
+			if (GestorBD.insertarLesion(nueva)) { // además le pone el id que genera la BD
+				nueva.getJugador().setEstado(EstadoJugador.LESIONADO);
+				GestorBD.actualizarJugador(nueva.getJugador()); // guardamos el nuevo estado en la BD
+				lesiones.add(nueva);
+				actualizarTodo();
+			} else {
+				mostrarErrorBD("registrar la lesión");
+			}
 		}
 	}
  
@@ -1006,10 +1013,14 @@ public class VentanaDashboard extends JFrame {
 				"¿Dar de alta a " + lesion.getJugador().getNombreCompleto() + "?", "Confirmar alta",
 				JOptionPane.YES_NO_OPTION);
 		if (respuesta == JOptionPane.YES_OPTION) {
-			lesion.getJugador().setEstado(EstadoJugador.DISPONIBLE);
-			GestorBD.actualizarJugador(lesion.getJugador()); // guardamos el nuevo estado en la BD
-			lesiones.remove(lesion);
-			actualizarTodo();
+			if (GestorBD.eliminarLesion(lesion.getId())) {
+				lesion.getJugador().setEstado(EstadoJugador.DISPONIBLE);
+				GestorBD.actualizarJugador(lesion.getJugador()); // guardamos el nuevo estado en la BD
+				lesiones.remove(lesion);
+				actualizarTodo();
+			} else {
+				mostrarErrorBD("dar de alta al jugador");
+			}
 		}
 	}
 }
