@@ -11,10 +11,9 @@ import javax.swing.ImageIcon;
 
 public class GestorFotos {
 
-	// La imagen que sale cuando no la especificas. Está en el paquete util, al lado de esta clase,
-	// y se lee con getResource() para que funcione igual desde Eclipse que desde dentro del .jar
+	// la imagen que sale cuando no hay foto, esta en este paquete para que vaya dentro del jar
 	private static final String RUTA_PLACEHOLDER = "player.png";
-	// Las fotos que importamos van fuera del .jar, porque el programa tiene que poder escribirlas
+	// las fotos importadas van fuera del jar
 	private static final String CARPETA_FOTOS = "resources/images";
 
 	public static String guardarFoto(File archivoOrigen) throws IOException {

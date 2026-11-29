@@ -46,8 +46,7 @@ public class VentanaFichaJugador extends JDialog {
 	private JTextField txtAltura;
 	private JTextField txtPeso;
 	private JComboBox<EstadoJugador> cmbEstado;
-	// En modo ficha (solo lectura) la posición y el estado se enseñan en campos de texto,
-	// porque un JComboBox desactivado se ve gris y casi no se lee
+	// en modo ficha se usan estos en vez de los combos, que desactivados casi no se leen
 	private JTextField txtPosicion;
 	private JTextField txtEstado;
 	private JLabel lblFoto;
@@ -198,7 +197,7 @@ public class VentanaFichaJugador extends JDialog {
 		txtAltura.setText(String.valueOf(j.getAltura()));
 		txtPeso.setText(String.valueOf(j.getPeso()));
 		cmbEstado.setSelectedItem(j.getEstado());
-		txtPosicion.setText(j.getPosicion().toString()); // toString() = "Ala-pívot", "Disponible"...
+		txtPosicion.setText(j.getPosicion().toString());
 		txtEstado.setText(j.getEstado().toString());
 	}
  
