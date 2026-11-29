@@ -1,8 +1,9 @@
 package jdbc;
 
+import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -25,7 +26,8 @@ import java.sql.Types;
 
 
 // Todo lo que tiene que ver con la base de datos está en esta clase.
-// La BD es resources/db/hoopsmanager.db y su estructura está en resources/db/hoopsmanager.sql
+// La BD es resources/db/hoopsmanager.db (fuera del .jar, porque SQLite tiene que poder escribir en ella)
+// y su estructura está en hoopsmanager.sql, dentro de este mismo paquete (se mete en el .jar)
 //
 // Cada método sigue los mismos pasos que puso Unai el miercoles en clase
 //   1. Abrir la conexión con la base de datos
@@ -36,8 +38,11 @@ import java.sql.Types;
 
 public class GestorBD {
 
-	private static final String URL_BD = "jdbc:sqlite:resources/db/hoopsmanager.db";
-	private static final String RUTA_SCRIPT = "resources/db/hoopsmanager.sql";
+	private static final String CARPETA_BD = "resources/db";
+	private static final String URL_BD = "jdbc:sqlite:" + CARPETA_BD + "/hoopsmanager.db";
+	// El script está en el paquete jdbc, al lado de esta clase. Se lee con getResourceAsStream()
+	// para que funcione igual desde Eclipse que desde dentro del .jar
+	private static final String RUTA_SCRIPT = "hoopsmanager.sql";
 
 	// CARGAR EL DRIVER (se llama una vez, al arrancar la aplicación desde Main)
 	public static void cargarDriver() {
@@ -67,14 +72,22 @@ public class GestorBD {
 	// Ejecuta el script hoopsmanager.sql. Como usa CREATE TABLE IF NOT EXISTS,
 	// solo crea las tablas que falten y no borra nada.
 	public static boolean crearTablas() {
-		// Leer el script entero en un String
+		// Leer el script entero en un String (desde el paquete jdbc, no desde una carpeta del disco)
 		String script;
-		try {
-			script = Files.readString(Path.of(RUTA_SCRIPT));
+		try (InputStream in = GestorBD.class.getResourceAsStream(RUTA_SCRIPT)) {
+			if (in == null) {
+				System.err.println("No se ha encontrado el script " + RUTA_SCRIPT + " en el paquete jdbc");
+				return false;
+			}
+			script = new String(in.readAllBytes(), StandardCharsets.UTF_8);
 		} catch (IOException e) {
 			System.err.println("No se ha podido leer el script " + RUTA_SCRIPT + " " + e.getMessage());
 			return false;
 		}
+
+		// Si no existe la carpeta de la BD (por ejemplo al ejecutar el .jar en otra carpeta),
+		// se crea, porque SQLite crea el archivo .db pero no las carpetas
+		new File(CARPETA_BD).mkdirs();
 
 		try {
 			// 1. Abrir la conexión con la base de datos
