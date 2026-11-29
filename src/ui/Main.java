@@ -49,11 +49,10 @@ public class Main {
 		if (!GestorBD.crearTablas()) {
 		    return;
 		}
-		// Jugadores (roster): se cargan de la BD
+		// jugadores de la bd
 		List<Jugador> jugadores = GestorBD.cargarJugadores();
 
-		// Si la tabla Jugador está vacía (primera vez que se arranca), se guardan
-		// en la BD los jugadores de ejemplo que antes estaban escritos aquí a mano
+		// si la bd esta vacia se meten los jugadores de ejemplo
 //		if (jugadores.isEmpty()) {
 //			List<Jugador> iniciales = new ArrayList<>();
 //			iniciales.add(new Jugador(0, "Carlos", "Ruiz", 1, Posicion.BASE, 20, 185, 78, EstadoJugador.DISPONIBLE));
@@ -63,7 +62,7 @@ public class Main {
 //			iniciales.add(new Jugador(0, "Ivan", "Torres", 15, Posicion.PIVOT, 23, 205, 102, EstadoJugador.DISPONIBLE));
 //
 //			for (Jugador j : iniciales) {
-//				if (GestorBD.insertarJugador(j)) { // la BD le pone el id
+//				if (GestorBD.insertarJugador(j)) { // la bd le pone el id
 //					jugadores.add(j);
 //				}
 //			}

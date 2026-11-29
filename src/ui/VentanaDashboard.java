@@ -79,7 +79,7 @@ public class VentanaDashboard extends JFrame {
 	private PanelEstadisticas panelEstadisticas;
 
 	// Enfermería
-	private List<Lesion> lesiones; // se cargan de la BD en el constructor
+	private List<Lesion> lesiones;
 	private DefaultTableModel modeloLesiones;
 	private JTable tablaLesiones;
 	private Thread hiloAltas;
@@ -92,7 +92,7 @@ public class VentanaDashboard extends JFrame {
 		this.partidos = partidos;
 		this.equipo = equipo;
 		this.entrenamientos = entrenamientos;
-		// Lesiones: se cargan de la BD (cada lesión se enlaza con su jugador de la lista)
+		// lesiones de la bd
 		this.lesiones = GestorBD.cargarLesiones(jugadores);
 
 		setDefaultCloseOperation(EXIT_ON_CLOSE);
@@ -593,8 +593,7 @@ public class VentanaDashboard extends JFrame {
  
  
 	// ACCIONES DE LOS BOTONES
-	// En el roster, igual que en los entrenamientos, primero se cambia la BD y,
-	// solo si ha ido bien, se cambia la lista en memoria.
+	// primero se cambia la bd y si va bien la lista
 	private void anadirJugador() {
 		VentanaFichaJugador ficha = new VentanaFichaJugador(this, null, false);
 		ficha.setVisible(true); // el programa se queda aquí hasta que se cierra la ficha
@@ -606,7 +605,7 @@ public class VentanaDashboard extends JFrame {
 						"Error", JOptionPane.ERROR_MESSAGE);
 				return;
 			}
-			if (GestorBD.insertarJugador(nuevo)) { // además le pone el id que genera la BD
+			if (GestorBD.insertarJugador(nuevo)) {
 				jugadores.add(nuevo);
 				actualizarTodo();
 			} else {
@@ -631,8 +630,8 @@ public class VentanaDashboard extends JFrame {
 						"Error", JOptionPane.ERROR_MESSAGE);
 				return;
 			}
-			if (GestorBD.actualizarJugador(modificado)) { // modificado tiene el mismo id que el seleccionado
-				// Copiamos los datos nuevos al jugador original
+			if (GestorBD.actualizarJugador(modificado)) {
+				// copiamos los datos al jugador original
 				seleccionado.setNombre(modificado.getNombre());
 				seleccionado.setApellidos(modificado.getApellidos());
 				seleccionado.setDorsal(modificado.getDorsal());
@@ -913,8 +912,7 @@ public class VentanaDashboard extends JFrame {
 			Lesion l = lesiones.get(i);
 			Jugador j = l.getJugador();
 			if (!jugadores.contains(j) || j.getEstado() != EstadoJugador.LESIONADO) {
-				// También se borra de la BD (si el jugador se ha eliminado, sus lesiones ya
-				// se borraron en GestorBD.eliminarJugador y esto simplemente no borra nada)
+				// tambien se borra de la bd
 				GestorBD.eliminarLesion(l.getId());
 				lesiones.remove(i);
 			}
@@ -924,7 +922,7 @@ public class VentanaDashboard extends JFrame {
 		for (Jugador j : jugadores) {
 			if (j.getEstado() == EstadoJugador.LESIONADO && buscarLesion(j) == null) {
 				Lesion nueva = new Lesion(0, j, "Sin especificar", LocalDate.now(), null, "");
-				if (GestorBD.insertarLesion(nueva)) { // además le pone el id que genera la BD
+				if (GestorBD.insertarLesion(nueva)) {
 					lesiones.add(nueva);
 				}
 			}
@@ -954,12 +952,12 @@ public class VentanaDashboard extends JFrame {
  
 			// Las lesiones sin fecha no se dan de alta solas
 			if (fecha != null && !fecha.isAfter(hoy)) {
-				// Primero se borra la lesión de la BD. Si falla, se deja para la siguiente vuelta del hilo
+				// si no se puede borrar de la bd se intenta en la siguiente vuelta del hilo
 				if (!GestorBD.eliminarLesion(l.getId())) {
 					continue;
 				}
 				l.getJugador().setEstado(EstadoJugador.DISPONIBLE);
-				GestorBD.actualizarJugador(l.getJugador()); // guardamos el nuevo estado en la BD
+				GestorBD.actualizarJugador(l.getJugador());
 				recuperados = recuperados + "- " + l.getJugador().getNombreCompleto() + "\n";
 				lesiones.remove(i);
 			}
@@ -989,10 +987,9 @@ public class VentanaDashboard extends JFrame {
  
 		Lesion nueva = ventana.getResultado();
 		if (nueva != null) {
-			// Igual que en el roster: primero la BD y, si ha ido bien, la lista en memoria
-			if (GestorBD.insertarLesion(nueva)) { // además le pone el id que genera la BD
+			if (GestorBD.insertarLesion(nueva)) {
 				nueva.getJugador().setEstado(EstadoJugador.LESIONADO);
-				GestorBD.actualizarJugador(nueva.getJugador()); // guardamos el nuevo estado en la BD
+				GestorBD.actualizarJugador(nueva.getJugador());
 				lesiones.add(nueva);
 				actualizarTodo();
 			} else {
@@ -1015,7 +1012,7 @@ public class VentanaDashboard extends JFrame {
 		if (respuesta == JOptionPane.YES_OPTION) {
 			if (GestorBD.eliminarLesion(lesion.getId())) {
 				lesion.getJugador().setEstado(EstadoJugador.DISPONIBLE);
-				GestorBD.actualizarJugador(lesion.getJugador()); // guardamos el nuevo estado en la BD
+				GestorBD.actualizarJugador(lesion.getJugador());
 				lesiones.remove(lesion);
 				actualizarTodo();
 			} else {

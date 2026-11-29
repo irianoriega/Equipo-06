@@ -26,8 +26,8 @@ import java.sql.Types;
 
 
 // Todo lo que tiene que ver con la base de datos está en esta clase.
-// La BD es resources/db/hoopsmanager.db (fuera del .jar, porque SQLite tiene que poder escribir en ella)
-// y su estructura está en hoopsmanager.sql, dentro de este mismo paquete (se mete en el .jar)
+// la bd es resources/db/hoopsmanager.db (fuera del jar para poder escribir en ella)
+// y las tablas estan en hoopsmanager.sql, en este paquete
 //
 // Cada método sigue los mismos pasos que puso Unai el miercoles en clase
 //   1. Abrir la conexión con la base de datos
@@ -40,8 +40,7 @@ public class GestorBD {
 
 	private static final String CARPETA_BD = "resources/db";
 	private static final String URL_BD = "jdbc:sqlite:" + CARPETA_BD + "/hoopsmanager.db";
-	// El script está en el paquete jdbc, al lado de esta clase. Se lee con getResourceAsStream()
-	// para que funcione igual desde Eclipse que desde dentro del .jar
+	// esta al lado de esta clase, asi se mete en el jar
 	private static final String RUTA_SCRIPT = "hoopsmanager.sql";
 
 	// CARGAR EL DRIVER (se llama una vez, al arrancar la aplicación desde Main)
@@ -72,7 +71,7 @@ public class GestorBD {
 	// Ejecuta el script hoopsmanager.sql. Como usa CREATE TABLE IF NOT EXISTS,
 	// solo crea las tablas que falten y no borra nada.
 	public static boolean crearTablas() {
-		// Leer el script entero en un String (desde el paquete jdbc, no desde una carpeta del disco)
+		// leer el script entero en un String
 		String script;
 		try (InputStream in = GestorBD.class.getResourceAsStream(RUTA_SCRIPT)) {
 			if (in == null) {
@@ -85,8 +84,7 @@ public class GestorBD {
 			return false;
 		}
 
-		// Si no existe la carpeta de la BD (por ejemplo al ejecutar el .jar en otra carpeta),
-		// se crea, porque SQLite crea el archivo .db pero no las carpetas
+		// sqlite crea el .db pero no la carpeta
 		new File(CARPETA_BD).mkdirs();
 
 		try {
@@ -437,43 +435,38 @@ public class GestorBD {
 	    }
 	}
 
-	//// ROSTER (JUGADORES)
-	// CARGAR TODOS LOS JUGADORES (SELECT)
-	// Devuelve la lista ordenada por dorsal. Si hay un error, la devuelve vacía.
+	//// ROSTER
+
+	// carga los jugadores ordenados por dorsal
 	public static List<Jugador> cargarJugadores() {
 		List<Jugador> jugadores = new ArrayList<>();
 
 		try {
-			// 1. Abrir la conexión con la base de datos
 			Connection conn = conectar();
 
-			// 2. Crear la sentencia SQL
 			PreparedStatement stmt = conn.prepareStatement(
 					"SELECT id, nombre, apellidos, dorsal, posicion, edad, altura, peso, estado, ruta_foto "
 							+ "FROM Jugador ORDER BY dorsal;");
 
-			// 3. Ejecutar la sentencia SELECT
 			ResultSet rs = stmt.executeQuery();
 
-			// 4. Procesar los datos devueltos: cada vuelta del while es una fila
 			while (rs.next()) {
 				int id = rs.getInt("id");
 				String nombre = rs.getString("nombre");
 				String apellidos = rs.getString("apellidos");
 				int dorsal = rs.getInt("dorsal");
-				Posicion posicion = Posicion.valueOf(rs.getString("posicion"));      // "BASE" -> enum
+				Posicion posicion = Posicion.valueOf(rs.getString("posicion"));
 				int edad = rs.getInt("edad");
 				double altura = rs.getDouble("altura");
 				double peso = rs.getDouble("peso");
-				EstadoJugador estado = EstadoJugador.valueOf(rs.getString("estado")); // "DISPONIBLE" -> enum
+				EstadoJugador estado = EstadoJugador.valueOf(rs.getString("estado"));
 
 				Jugador jugador = new Jugador(id, nombre, apellidos, dorsal, posicion, edad, altura, peso, estado);
-				jugador.setRutaFoto(rs.getString("ruta_foto")); // puede ser null si no tiene foto
+				jugador.setRutaFoto(rs.getString("ruta_foto")); // null si no tiene foto
 
 				jugadores.add(jugador);
 			}
 
-			// 5. Desconectar la BD
 			rs.close();
 			stmt.close();
 			conn.close();
@@ -484,38 +477,33 @@ public class GestorBD {
 		return jugadores;
 	}
 
-	// INSERTAR UN JUGADOR (INSERT)
-	// La BD le asigna el id (AUTOINCREMENT) y se lo guardamos al objeto con setId().
+	// inserta el jugador y le pone el id que genera la bd
 	public static boolean insertarJugador(Jugador jugador) {
 		try {
-			// 1. Abrir la conexión con la base de datos
 			Connection conn = conectar();
 
-			// 2. Crear la sentencia SQL: cada ? se rellena después con un set...()
 			PreparedStatement stmt = conn.prepareStatement(
 					"INSERT INTO Jugador (nombre, apellidos, dorsal, posicion, edad, altura, peso, estado, ruta_foto) "
 							+ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
-					Statement.RETURN_GENERATED_KEYS); // para poder recuperar el id generado
+					Statement.RETURN_GENERATED_KEYS);
 			stmt.setString(1, jugador.getNombre());
 			stmt.setString(2, jugador.getApellidos());
 			stmt.setInt(3, jugador.getDorsal());
-			stmt.setString(4, jugador.getPosicion().name()); // name() = "ALA_PIVOT" (toString() sería "Ala-pívot")
+			stmt.setString(4, jugador.getPosicion().name()); // name() y no toString()
 			stmt.setInt(5, jugador.getEdad());
 			stmt.setDouble(6, jugador.getAltura());
 			stmt.setDouble(7, jugador.getPeso());
 			stmt.setString(8, jugador.getEstado().name());
-			stmt.setString(9, jugador.getRutaFoto());        // si es null se guarda NULL
+			stmt.setString(9, jugador.getRutaFoto());
 
-			// 3. Ejecutar la sentencia
 			stmt.executeUpdate();
 
-			// 4. Procesar los datos devueltos: el id que ha generado la BD
+			// id generado
 			ResultSet rs = stmt.getGeneratedKeys();
 			if (rs.next()) {
 				jugador.setId(rs.getInt(1));
 			}
 
-			// 5. Desconectar la BD
 			rs.close();
 			stmt.close();
 			conn.close();
@@ -527,14 +515,11 @@ public class GestorBD {
 		}
 	}
 
-	// MODIFICAR UN JUGADOR (UPDATE)
-	// Actualiza la fila que tiene el mismo id que el jugador.
+	// modifica el jugador con ese id
 	public static boolean actualizarJugador(Jugador jugador) {
 		try {
-			// 1. Abrir la conexión con la base de datos
 			Connection conn = conectar();
 
-			// 2. Crear la sentencia SQL
 			PreparedStatement stmt = conn.prepareStatement(
 					"UPDATE Jugador SET nombre = ?, apellidos = ?, dorsal = ?, posicion = ?, edad = ?, "
 							+ "altura = ?, peso = ?, estado = ?, ruta_foto = ? WHERE id = ?;");
@@ -549,13 +534,10 @@ public class GestorBD {
 			stmt.setString(9, jugador.getRutaFoto());
 			stmt.setInt(10, jugador.getId());
 
-			// 3. Ejecutar la sentencia: devuelve cuántas filas ha cambiado
+			// si no cambia ninguna fila es que ese id no existe
 			int filas = stmt.executeUpdate();
-
-			// 4. Procesar los datos devueltos: si no ha cambiado ninguna fila, ese id no existía
 			boolean actualizado = filas > 0;
 
-			// 5. Desconectar la BD
 			stmt.close();
 			conn.close();
 			return actualizado;
@@ -566,14 +548,11 @@ public class GestorBD {
 		}
 	}
 
-	// ELIMINAR UN JUGADOR (DELETE)
-	// Primero se borran sus asistencias, estadísticas y lesiones, porque apuntan al jugador (clave foránea).
+	// borra el jugador. antes hay que borrar sus asistencias, estadisticas y lesiones por las claves foraneas
 	public static boolean eliminarJugador(int id) {
 		try {
-			// 1. Abrir la conexión con la base de datos
 			Connection conn = conectar();
 
-			// 2. Crear las sentencias SQL
 			PreparedStatement stmtAsistencia = conn.prepareStatement(
 					"DELETE FROM Asistencia WHERE jugador_id = ?;");
 			stmtAsistencia.setInt(1, id);
@@ -590,16 +569,12 @@ public class GestorBD {
 					"DELETE FROM Jugador WHERE id = ?;");
 			stmtJugador.setInt(1, id);
 
-			// 3. Ejecutar las sentencias (en este orden: primero las tablas "hijas")
 			stmtAsistencia.executeUpdate();
 			stmtEstadistica.executeUpdate();
 			stmtLesion.executeUpdate();
 			int filas = stmtJugador.executeUpdate();
-
-			// 4. Procesar los datos devueltos: si no se ha borrado ninguna fila, ese id no existía
 			boolean eliminado = filas > 0;
 
-			// 5. Desconectar la BD
 			stmtAsistencia.close();
 			stmtEstadistica.close();
 			stmtLesion.close();
@@ -613,42 +588,36 @@ public class GestorBD {
 		}
 	}
 
-	//// ENFERMERÍA (LESIONES)
-	// CARGAR TODAS LAS LESIONES (SELECT)
-	// En la BD solo está el id del jugador (jugador_id), así que se recibe la lista de
-	// jugadores ya cargada para enlazar cada lesión con su objeto Jugador.
-	// Devuelve la lista ordenada por fecha de inicio. Si hay un error, la devuelve vacía.
+	//// ENFERMERIA
+
+	// carga las lesiones. en la bd solo esta el jugador_id, por eso se le pasa la lista
+	// de jugadores, para enlazar cada lesion con su jugador
 	public static List<Lesion> cargarLesiones(List<Jugador> jugadores) {
 		List<Lesion> lesiones = new ArrayList<>();
 
 		try {
-			// 1. Abrir la conexión con la base de datos
 			Connection conn = conectar();
 
-			// 2. Crear la sentencia SQL
 			PreparedStatement stmt = conn.prepareStatement(
 					"SELECT id, jugador_id, tipo_lesion, fecha_inicio, fecha_estimada_recuperacion, observaciones "
 							+ "FROM Lesion ORDER BY fecha_inicio, id;");
 
-			// 3. Ejecutar la sentencia SELECT
 			ResultSet rs = stmt.executeQuery();
 
-			// 4. Procesar los datos devueltos: cada vuelta del while es una fila
 			while (rs.next()) {
 				int id = rs.getInt("id");
 				int jugadorId = rs.getInt("jugador_id");
 				String tipoLesion = rs.getString("tipo_lesion");
-				LocalDate fechaInicio = LocalDate.parse(rs.getString("fecha_inicio")); // "2026-11-27" -> LocalDate
+				LocalDate fechaInicio = LocalDate.parse(rs.getString("fecha_inicio"));
 				String observaciones = rs.getString("observaciones");
 
-				// La fecha de recuperación puede ser NULL (lesión sin fecha estimada)
+				// la fecha de recuperacion puede ser null
 				LocalDate fechaRecuperacion = null;
 				String textoRecuperacion = rs.getString("fecha_estimada_recuperacion");
 				if (textoRecuperacion != null) {
 					fechaRecuperacion = LocalDate.parse(textoRecuperacion);
 				}
 
-				// Buscamos el jugador con ese id en la lista
 				Jugador jugador = null;
 				for (Jugador j : jugadores) {
 					if (j.getId() == jugadorId) {
@@ -661,7 +630,6 @@ public class GestorBD {
 				}
 			}
 
-			// 5. Desconectar la BD
 			rs.close();
 			stmt.close();
 			conn.close();
@@ -672,22 +640,19 @@ public class GestorBD {
 		return lesiones;
 	}
 
-	// INSERTAR UNA LESIÓN (INSERT)
-	// La BD le asigna el id (AUTOINCREMENT) y se lo guardamos al objeto con setId().
+	// inserta la lesion y le pone el id que genera la bd
 	public static boolean insertarLesion(Lesion lesion) {
 		try {
-			// 1. Abrir la conexión con la base de datos
 			Connection conn = conectar();
 
-			// 2. Crear la sentencia SQL: cada ? se rellena después con un set...()
 			PreparedStatement stmt = conn.prepareStatement(
 					"INSERT INTO Lesion (jugador_id, tipo_lesion, fecha_inicio, fecha_estimada_recuperacion, observaciones) "
 							+ "VALUES (?, ?, ?, ?, ?);",
-					Statement.RETURN_GENERATED_KEYS); // para poder recuperar el id generado
+					Statement.RETURN_GENERATED_KEYS);
 			stmt.setInt(1, lesion.getJugador().getId());
 			stmt.setString(2, lesion.getTipoLesion());
-			stmt.setString(3, lesion.getFechaInicio().toString()); // LocalDate -> "2026-11-27"
-			// Si no hay fecha estimada de recuperación se guarda NULL
+			stmt.setString(3, lesion.getFechaInicio().toString());
+			// sin fecha de recuperacion se guarda null
 			if (lesion.getFechaEstimadaRecuperacion() != null) {
 				stmt.setString(4, lesion.getFechaEstimadaRecuperacion().toString());
 			} else {
@@ -695,16 +660,13 @@ public class GestorBD {
 			}
 			stmt.setString(5, lesion.getObservaciones());
 
-			// 3. Ejecutar la sentencia
 			stmt.executeUpdate();
 
-			// 4. Procesar los datos devueltos: el id que ha generado la BD
 			ResultSet rs = stmt.getGeneratedKeys();
 			if (rs.next()) {
 				lesion.setId(rs.getInt(1));
 			}
 
-			// 5. Desconectar la BD
 			rs.close();
 			stmt.close();
 			conn.close();
@@ -716,25 +678,18 @@ public class GestorBD {
 		}
 	}
 
-	// ELIMINAR UNA LESIÓN (DELETE)
-	// Se usa al dar de alta a un jugador: la lesión deja de estar en la enfermería.
+	// borra la lesion (se usa al dar de alta)
 	public static boolean eliminarLesion(int id) {
 		try {
-			// 1. Abrir la conexión con la base de datos
 			Connection conn = conectar();
 
-			// 2. Crear la sentencia SQL
 			PreparedStatement stmt = conn.prepareStatement(
 					"DELETE FROM Lesion WHERE id = ?;");
 			stmt.setInt(1, id);
 
-			// 3. Ejecutar la sentencia: devuelve cuántas filas ha borrado
 			int filas = stmt.executeUpdate();
-
-			// 4. Procesar los datos devueltos: si no se ha borrado ninguna fila, ese id no existía
 			boolean eliminado = filas > 0;
 
-			// 5. Desconectar la BD
 			stmt.close();
 			conn.close();
 			return eliminado;
