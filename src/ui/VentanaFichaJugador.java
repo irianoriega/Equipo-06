@@ -46,6 +46,10 @@ public class VentanaFichaJugador extends JDialog {
 	private JTextField txtAltura;
 	private JTextField txtPeso;
 	private JComboBox<EstadoJugador> cmbEstado;
+	// En modo ficha (solo lectura) la posición y el estado se enseñan en campos de texto,
+	// porque un JComboBox desactivado se ve gris y casi no se lee
+	private JTextField txtPosicion;
+	private JTextField txtEstado;
 	private JLabel lblFoto;
 	private JButton btnSeleccionarFoto;
 	private String rutaFotoActual = null;
@@ -70,8 +74,8 @@ public class VentanaFichaJugador extends JDialog {
 			setTitle("Modificar jugador");
 		}
  
-		crearComponentes();
- 
+		crearComponentes(soloLectura);
+
 		// Si nos pasan un jugador, rellenamos el formulario con sus datos
 		if (jugador != null) {
 			idOriginal = jugador.getId();
@@ -90,7 +94,7 @@ public class VentanaFichaJugador extends JDialog {
 		setLocationRelativeTo(padre); // centrada respecto a la ventana principal
 	}
  
-	private void crearComponentes() {
+	private void crearComponentes(boolean soloLectura) {
 		setLayout(new BorderLayout());
  
 		// Panel de arriba: título
@@ -125,7 +129,9 @@ public class VentanaFichaJugador extends JDialog {
 		txtAltura = new JTextField();
 		txtPeso = new JTextField();
 		cmbEstado = new JComboBox<>(EstadoJugador.values());
- 
+		txtPosicion = new JTextField();
+		txtEstado = new JTextField();
+
 		panelForm.add(new JLabel("Nombre:"));
 		panelForm.add(txtNombre);
 		panelForm.add(new JLabel("Apellidos:"));
@@ -133,7 +139,11 @@ public class VentanaFichaJugador extends JDialog {
 		panelForm.add(new JLabel("Dorsal:"));
 		panelForm.add(txtDorsal);
 		panelForm.add(new JLabel("Posición:"));
-		panelForm.add(cmbPosicion);
+		if (soloLectura) {
+			panelForm.add(txtPosicion);
+		} else {
+			panelForm.add(cmbPosicion);
+		}
 		panelForm.add(new JLabel("Edad:"));
 		panelForm.add(txtEdad);
 		panelForm.add(new JLabel("Altura (cm):"));
@@ -141,7 +151,11 @@ public class VentanaFichaJugador extends JDialog {
 		panelForm.add(new JLabel("Peso (kg):"));
 		panelForm.add(txtPeso);
 		panelForm.add(new JLabel("Estado:"));
-		panelForm.add(cmbEstado);
+		if (soloLectura) {
+			panelForm.add(txtEstado);
+		} else {
+			panelForm.add(cmbEstado);
+		}
  
 		add(panelForm, BorderLayout.CENTER);
  
@@ -184,17 +198,19 @@ public class VentanaFichaJugador extends JDialog {
 		txtAltura.setText(String.valueOf(j.getAltura()));
 		txtPeso.setText(String.valueOf(j.getPeso()));
 		cmbEstado.setSelectedItem(j.getEstado());
+		txtPosicion.setText(j.getPosicion().toString()); // toString() = "Ala-pívot", "Disponible"...
+		txtEstado.setText(j.getEstado().toString());
 	}
  
 	private void bloquearCampos() {
 		txtNombre.setEditable(false);
 		txtApellidos.setEditable(false);
 		txtDorsal.setEditable(false);
-		cmbPosicion.setEnabled(false);
+		txtPosicion.setEditable(false);
 		txtEdad.setEditable(false);
 		txtAltura.setEditable(false);
 		txtPeso.setEditable(false);
-		cmbEstado.setEnabled(false);
+		txtEstado.setEditable(false);
 		btnSeleccionarFoto.setVisible(false);
 		btnGuardar.setVisible(false); // en modo ficha no hay nada que guardar
 		btnCancelar.setText("Cerrar");
