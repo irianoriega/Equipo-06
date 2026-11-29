@@ -444,6 +444,8 @@ public class VentanaDashboard extends JFrame {
  
  
 	// ACCIONES DE LOS BOTONES
+	// En el roster, igual que en los entrenamientos, primero se cambia la BD y,
+	// solo si ha ido bien, se cambia la lista en memoria.
 	private void anadirJugador() {
 		VentanaFichaJugador ficha = new VentanaFichaJugador(this, null, false);
 		ficha.setVisible(true); // el programa se queda aquí hasta que se cierra la ficha
@@ -455,9 +457,12 @@ public class VentanaDashboard extends JFrame {
 						"Error", JOptionPane.ERROR_MESSAGE);
 				return;
 			}
-			nuevo.setId(siguienteId());
-			jugadores.add(nuevo);
-			actualizarTodo();
+			if (GestorBD.insertarJugador(nuevo)) { // además le pone el id que genera la BD
+				jugadores.add(nuevo);
+				actualizarTodo();
+			} else {
+				mostrarErrorBD("guardar el jugador");
+			}
 		}
 	}
  
@@ -477,17 +482,21 @@ public class VentanaDashboard extends JFrame {
 						"Error", JOptionPane.ERROR_MESSAGE);
 				return;
 			}
-			// Copiamos los datos nuevos al jugador original
-			seleccionado.setNombre(modificado.getNombre());
-			seleccionado.setApellidos(modificado.getApellidos());
-			seleccionado.setDorsal(modificado.getDorsal());
-			seleccionado.setPosicion(modificado.getPosicion());
-			seleccionado.setEdad(modificado.getEdad());
-			seleccionado.setAltura(modificado.getAltura());
-			seleccionado.setPeso(modificado.getPeso());
-			seleccionado.setEstado(modificado.getEstado());
-			seleccionado.setRutaFoto(modificado.getRutaFoto());
-			actualizarTodo();
+			if (GestorBD.actualizarJugador(modificado)) { // modificado tiene el mismo id que el seleccionado
+				// Copiamos los datos nuevos al jugador original
+				seleccionado.setNombre(modificado.getNombre());
+				seleccionado.setApellidos(modificado.getApellidos());
+				seleccionado.setDorsal(modificado.getDorsal());
+				seleccionado.setPosicion(modificado.getPosicion());
+				seleccionado.setEdad(modificado.getEdad());
+				seleccionado.setAltura(modificado.getAltura());
+				seleccionado.setPeso(modificado.getPeso());
+				seleccionado.setEstado(modificado.getEstado());
+				seleccionado.setRutaFoto(modificado.getRutaFoto());
+				actualizarTodo();
+			} else {
+				mostrarErrorBD("modificar el jugador");
+			}
 		}
 	}
  
@@ -502,8 +511,12 @@ public class VentanaDashboard extends JFrame {
 				JOptionPane.YES_NO_OPTION);
  
 		if (respuesta == JOptionPane.YES_OPTION) {
-			jugadores.remove(seleccionado);
-			actualizarTodo();
+			if (GestorBD.eliminarJugador(seleccionado.getId())) {
+				jugadores.remove(seleccionado);
+				actualizarTodo();
+			} else {
+				mostrarErrorBD("eliminar el jugador");
+			}
 		}
 	}
  
@@ -622,17 +635,6 @@ public class VentanaDashboard extends JFrame {
 			}
 		}
 		return false;
-	}
- 
-	/** Devuelve un id nuevo (el mayor que existe + 1). */
-	private int siguienteId() {
-		int max = 0;
-		for (Jugador j : jugadores) {
-			if (j.getId() > max) {
-				max = j.getId();
-			}
-		}
-		return max + 1;
 	}
  
 	/** Actualiza todas las pestañas. */
@@ -807,6 +809,7 @@ public class VentanaDashboard extends JFrame {
 			// Las lesiones sin fecha no se dan de alta solas
 			if (fecha != null && !fecha.isAfter(hoy)) {
 				l.getJugador().setEstado(EstadoJugador.DISPONIBLE);
+				GestorBD.actualizarJugador(l.getJugador()); // guardamos el nuevo estado en la BD
 				recuperados = recuperados + "- " + l.getJugador().getNombreCompleto() + "\n";
 				lesiones.remove(i);
 			}
@@ -838,6 +841,7 @@ public class VentanaDashboard extends JFrame {
 		if (nueva != null) {
 			nueva.setId(siguienteIdLesion());
 			nueva.getJugador().setEstado(EstadoJugador.LESIONADO);
+			GestorBD.actualizarJugador(nueva.getJugador()); // guardamos el nuevo estado en la BD
 			lesiones.add(nueva);
 			actualizarTodo();
 		}
@@ -856,6 +860,7 @@ public class VentanaDashboard extends JFrame {
 				JOptionPane.YES_NO_OPTION);
 		if (respuesta == JOptionPane.YES_OPTION) {
 			lesion.getJugador().setEstado(EstadoJugador.DISPONIBLE);
+			GestorBD.actualizarJugador(lesion.getJugador()); // guardamos el nuevo estado en la BD
 			lesiones.remove(lesion);
 			actualizarTodo();
 		}

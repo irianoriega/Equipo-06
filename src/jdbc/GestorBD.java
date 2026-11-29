@@ -14,8 +14,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 import clase.Entrenamiento;
+import clase.EstadoJugador;
+import clase.Jugador;
 import clase.LocalizacionPartido;
 import clase.Partido;
+import clase.Posicion;
 import clase.TipoEntrenamiento;
 import java.sql.Types;
 
@@ -418,5 +421,181 @@ public class GestorBD {
 
 	        return false;
 	    }
+	}
+
+	//// ROSTER (JUGADORES)
+	// CARGAR TODOS LOS JUGADORES (SELECT)
+	// Devuelve la lista ordenada por dorsal. Si hay un error, la devuelve vacía.
+	public static List<Jugador> cargarJugadores() {
+		List<Jugador> jugadores = new ArrayList<>();
+
+		try {
+			// 1. Abrir la conexión con la base de datos
+			Connection conn = conectar();
+
+			// 2. Crear la sentencia SQL
+			PreparedStatement stmt = conn.prepareStatement(
+					"SELECT id, nombre, apellidos, dorsal, posicion, edad, altura, peso, estado, ruta_foto "
+							+ "FROM Jugador ORDER BY dorsal;");
+
+			// 3. Ejecutar la sentencia SELECT
+			ResultSet rs = stmt.executeQuery();
+
+			// 4. Procesar los datos devueltos: cada vuelta del while es una fila
+			while (rs.next()) {
+				int id = rs.getInt("id");
+				String nombre = rs.getString("nombre");
+				String apellidos = rs.getString("apellidos");
+				int dorsal = rs.getInt("dorsal");
+				Posicion posicion = Posicion.valueOf(rs.getString("posicion"));      // "BASE" -> enum
+				int edad = rs.getInt("edad");
+				double altura = rs.getDouble("altura");
+				double peso = rs.getDouble("peso");
+				EstadoJugador estado = EstadoJugador.valueOf(rs.getString("estado")); // "DISPONIBLE" -> enum
+
+				Jugador jugador = new Jugador(id, nombre, apellidos, dorsal, posicion, edad, altura, peso, estado);
+				jugador.setRutaFoto(rs.getString("ruta_foto")); // puede ser null si no tiene foto
+
+				jugadores.add(jugador);
+			}
+
+			// 5. Desconectar la BD
+			rs.close();
+			stmt.close();
+			conn.close();
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al cargar los jugadores " + e.getMessage());
+		}
+		return jugadores;
+	}
+
+	// INSERTAR UN JUGADOR (INSERT)
+	// La BD le asigna el id (AUTOINCREMENT) y se lo guardamos al objeto con setId().
+	public static boolean insertarJugador(Jugador jugador) {
+		try {
+			// 1. Abrir la conexión con la base de datos
+			Connection conn = conectar();
+
+			// 2. Crear la sentencia SQL: cada ? se rellena después con un set...()
+			PreparedStatement stmt = conn.prepareStatement(
+					"INSERT INTO Jugador (nombre, apellidos, dorsal, posicion, edad, altura, peso, estado, ruta_foto) "
+							+ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+					Statement.RETURN_GENERATED_KEYS); // para poder recuperar el id generado
+			stmt.setString(1, jugador.getNombre());
+			stmt.setString(2, jugador.getApellidos());
+			stmt.setInt(3, jugador.getDorsal());
+			stmt.setString(4, jugador.getPosicion().name()); // name() = "ALA_PIVOT" (toString() sería "Ala-pívot")
+			stmt.setInt(5, jugador.getEdad());
+			stmt.setDouble(6, jugador.getAltura());
+			stmt.setDouble(7, jugador.getPeso());
+			stmt.setString(8, jugador.getEstado().name());
+			stmt.setString(9, jugador.getRutaFoto());        // si es null se guarda NULL
+
+			// 3. Ejecutar la sentencia
+			stmt.executeUpdate();
+
+			// 4. Procesar los datos devueltos: el id que ha generado la BD
+			ResultSet rs = stmt.getGeneratedKeys();
+			if (rs.next()) {
+				jugador.setId(rs.getInt(1));
+			}
+
+			// 5. Desconectar la BD
+			rs.close();
+			stmt.close();
+			conn.close();
+			return true;
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al insertar el jugador " + e.getMessage());
+			return false;
+		}
+	}
+
+	// MODIFICAR UN JUGADOR (UPDATE)
+	// Actualiza la fila que tiene el mismo id que el jugador.
+	public static boolean actualizarJugador(Jugador jugador) {
+		try {
+			// 1. Abrir la conexión con la base de datos
+			Connection conn = conectar();
+
+			// 2. Crear la sentencia SQL
+			PreparedStatement stmt = conn.prepareStatement(
+					"UPDATE Jugador SET nombre = ?, apellidos = ?, dorsal = ?, posicion = ?, edad = ?, "
+							+ "altura = ?, peso = ?, estado = ?, ruta_foto = ? WHERE id = ?;");
+			stmt.setString(1, jugador.getNombre());
+			stmt.setString(2, jugador.getApellidos());
+			stmt.setInt(3, jugador.getDorsal());
+			stmt.setString(4, jugador.getPosicion().name());
+			stmt.setInt(5, jugador.getEdad());
+			stmt.setDouble(6, jugador.getAltura());
+			stmt.setDouble(7, jugador.getPeso());
+			stmt.setString(8, jugador.getEstado().name());
+			stmt.setString(9, jugador.getRutaFoto());
+			stmt.setInt(10, jugador.getId());
+
+			// 3. Ejecutar la sentencia: devuelve cuántas filas ha cambiado
+			int filas = stmt.executeUpdate();
+
+			// 4. Procesar los datos devueltos: si no ha cambiado ninguna fila, ese id no existía
+			boolean actualizado = filas > 0;
+
+			// 5. Desconectar la BD
+			stmt.close();
+			conn.close();
+			return actualizado;
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al actualizar el jugador " + e.getMessage());
+			return false;
+		}
+	}
+
+	// ELIMINAR UN JUGADOR (DELETE)
+	// Primero se borran sus asistencias, estadísticas y lesiones, porque apuntan al jugador (clave foránea).
+	public static boolean eliminarJugador(int id) {
+		try {
+			// 1. Abrir la conexión con la base de datos
+			Connection conn = conectar();
+
+			// 2. Crear las sentencias SQL
+			PreparedStatement stmtAsistencia = conn.prepareStatement(
+					"DELETE FROM Asistencia WHERE jugador_id = ?;");
+			stmtAsistencia.setInt(1, id);
+
+			PreparedStatement stmtEstadistica = conn.prepareStatement(
+					"DELETE FROM Estadistica WHERE jugador_id = ?;");
+			stmtEstadistica.setInt(1, id);
+
+			PreparedStatement stmtLesion = conn.prepareStatement(
+					"DELETE FROM Lesion WHERE jugador_id = ?;");
+			stmtLesion.setInt(1, id);
+
+			PreparedStatement stmtJugador = conn.prepareStatement(
+					"DELETE FROM Jugador WHERE id = ?;");
+			stmtJugador.setInt(1, id);
+
+			// 3. Ejecutar las sentencias (en este orden: primero las tablas "hijas")
+			stmtAsistencia.executeUpdate();
+			stmtEstadistica.executeUpdate();
+			stmtLesion.executeUpdate();
+			int filas = stmtJugador.executeUpdate();
+
+			// 4. Procesar los datos devueltos: si no se ha borrado ninguna fila, ese id no existía
+			boolean eliminado = filas > 0;
+
+			// 5. Desconectar la BD
+			stmtAsistencia.close();
+			stmtEstadistica.close();
+			stmtLesion.close();
+			stmtJugador.close();
+			conn.close();
+			return eliminado;
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al eliminar el jugador " + e.getMessage());
+			return false;
+		}
 	}
 }

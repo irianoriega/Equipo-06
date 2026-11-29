@@ -22,14 +22,6 @@ import clase.TipoEntrenamiento;
 public class Main {
 
 	public static void main(String[] args) {
-		// Jugadores
-		List<Jugador> jugadores = new ArrayList<>();
-		jugadores.add(new Jugador(1,"Carlos", "Ruiz", 1, Posicion.BASE, 20, 185, 78, EstadoJugador.DISPONIBLE));
-		jugadores.add(new Jugador(2,"Marcos", "Lopez", 5, Posicion.ESCOLTA, 22, 190, 82, EstadoJugador.DISPONIBLE));
-		jugadores.add(new Jugador(3,"David", "Garcia", 7, Posicion.ALERO, 19, 195, 88, EstadoJugador.LESIONADO));
-		jugadores.add(new Jugador(4,"Pablo", "Martinez", 10, Posicion.ALA_PIVOT, 21, 200, 95, EstadoJugador.DISPONIBLE));
-		jugadores.add(new Jugador(5,"Ivan", "Torres", 15, Posicion.PIVOT, 23, 205, 102, EstadoJugador.DISPONIBLE));
-
 //		// Partidos
 //		List<Partido> partidos = new ArrayList<>();
 //		Partido partido1 = new Partido(1, "CB Valencia", LocalDate.of(2026, 11, 22), LocalizacionPartido.LOCAL);
@@ -57,6 +49,26 @@ public class Main {
 		if (!GestorBD.crearTablas()) {
 		    return;
 		}
+		// Jugadores (roster): se cargan de la BD
+		List<Jugador> jugadores = GestorBD.cargarJugadores();
+
+		// Si la tabla Jugador está vacía (primera vez que se arranca), se guardan
+		// en la BD los jugadores de ejemplo que antes estaban escritos aquí a mano
+//		if (jugadores.isEmpty()) {
+//			List<Jugador> iniciales = new ArrayList<>();
+//			iniciales.add(new Jugador(0, "Carlos", "Ruiz", 1, Posicion.BASE, 20, 185, 78, EstadoJugador.DISPONIBLE));
+//			iniciales.add(new Jugador(0, "Marcos", "Lopez", 5, Posicion.ESCOLTA, 22, 190, 82, EstadoJugador.DISPONIBLE));
+//			iniciales.add(new Jugador(0, "David", "Garcia", 7, Posicion.ALERO, 19, 195, 88, EstadoJugador.LESIONADO));
+//			iniciales.add(new Jugador(0, "Pablo", "Martinez", 10, Posicion.ALA_PIVOT, 21, 200, 95, EstadoJugador.DISPONIBLE));
+//			iniciales.add(new Jugador(0, "Ivan", "Torres", 15, Posicion.PIVOT, 23, 205, 102, EstadoJugador.DISPONIBLE));
+//
+//			for (Jugador j : iniciales) {
+//				if (GestorBD.insertarJugador(j)) { // la BD le pone el id
+//					jugadores.add(j);
+//				}
+//			}
+//		}
+
 		// Partidos: cargamos los partidos almacenados en la BD
 		List<Partido> partidos = GestorBD.cargarPartidos();
 		
