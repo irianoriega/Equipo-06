@@ -15,8 +15,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
-import javax.swing.SwingConstants;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 import clase.Entrenamiento;
@@ -101,13 +99,7 @@ public class PanelEstadisticas extends JPanel {
 		};
 
 		JTable tabla = new JTable(modeloTabla);
-		tabla.setRowHeight(30);
-		tabla.setGridColor(new Color(220, 220, 220));
-		tabla.getTableHeader().setFont(new Font("Calibri", Font.BOLD, 14));
-
-		DefaultTableCellRenderer centrado = new DefaultTableCellRenderer();
-		centrado.setHorizontalAlignment(SwingConstants.CENTER);
-		tabla.setDefaultRenderer(Object.class, centrado); //para centrar el texto de todas las columnas
+		tabla.setRowHeight(28); // misma estetica que las tablas del dashboard
 
 		tabla.getColumnModel().getColumn(0).setPreferredWidth(50);
 		tabla.getColumnModel().getColumn(1).setPreferredWidth(170);

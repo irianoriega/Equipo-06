@@ -27,7 +27,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -83,6 +82,10 @@ public class VentanaDashboard extends JFrame {
  
 	// Calendario
 	private DefaultTableModel modeloPartidos;
+	private JTextField txtBuscarPartido;
+	private JComboBox<String> cmbResultado;
+	// partidos que se ven ahora en la tabla (despues de buscar/filtrar)
+	private List<Partido> partidosMostrados;
 	private JTable tablaPartidos;
 	
 	// Entrenamientos
@@ -111,6 +114,7 @@ public class VentanaDashboard extends JFrame {
 		this.jugadores = jugadores;
 		this.partidos = partidos;
 		this.jugadoresMostrados = new ArrayList<>();
+		this.partidosMostrados = new ArrayList<>();
 		this.partidos = partidos;
 		this.equipo = equipo;
 		this.entrenamientos = entrenamientos;
@@ -224,10 +228,10 @@ public class VentanaDashboard extends JFrame {
 		panelArriba.add(new JLabel("Buscar (nombre o dorsal):"));
 		txtBuscar = new JTextField(15);
 		panelArriba.add(txtBuscar);
- 
+
 		JButton btnBuscar = new JButton("Buscar");
 		panelArriba.add(btnBuscar);
- 
+
 		panelArriba.add(new JLabel("   Posición:"));
 		cmbPosicion = new JComboBox<>();
 		cmbPosicion.addItem("Todas");
@@ -235,7 +239,7 @@ public class VentanaDashboard extends JFrame {
 			cmbPosicion.addItem(p.toString());
 		}
 		panelArriba.add(cmbPosicion);
- 
+
 		panel.add(panelArriba, BorderLayout.NORTH);
  
 		// Centro: tabla de jugadores
@@ -263,7 +267,7 @@ public class VentanaDashboard extends JFrame {
 		tabla.getColumnModel().getColumn(1).setMaxWidth(100);
 		
 		panel.add(new JScrollPane(tabla), BorderLayout.CENTER);
- 
+
 		// Abajo: botones
 		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER));
 		JButton btnAnadir = new JButton("Añadir");
@@ -275,7 +279,7 @@ public class VentanaDashboard extends JFrame {
 		panelBotones.add(btnEliminar);
 		panelBotones.add(btnVerFicha);
 		panel.add(panelBotones, BorderLayout.SOUTH);
- 
+
 		// Eventos
 		btnBuscar.addActionListener(e -> actualizarTabla());
 		txtBuscar.addActionListener(e -> actualizarTabla()); // al pulsar Enter
@@ -294,11 +298,6 @@ public class VentanaDashboard extends JFrame {
 		//panel principal (mismo margen que el roster)
 		JPanel panel = new JPanel(new BorderLayout(5, 5));
 		panel.setBorder(new EmptyBorder(10, 10, 10, 10));
-		JLabel titulo = new JLabel("Calendario de partidos");
-		//añado el titulo en un label
-		panel.add(titulo, BorderLayout.NORTH);
-		titulo.setHorizontalAlignment(SwingConstants.CENTER);
-		
 		//creo la tabla
 		String[] columnas = {"Fecha", "Rival", "Local/Visitante", "Resultado", "Estado"};
 		//creo el modelo de tabla
@@ -311,6 +310,7 @@ public class VentanaDashboard extends JFrame {
 		};
 		//tabla partidos es una variable global, la utilizo en mi metodo
 		tablaPartidos = new JTable(modeloPartidos);
+		tablaPartidos.setRowHeight(28); // igual que enfermeria
 		
 		// Coloreamos la columna Estado dependiendo del resultado
 		tablaPartidos.getColumnModel().getColumn(4).setCellRenderer(
@@ -365,6 +365,25 @@ public class VentanaDashboard extends JFrame {
 		// Colocamos el panel de botones debajo de la tabla
 		panel.add(panelBotones, BorderLayout.SOUTH);
 
+		// arriba, buscador y filtro por resultado (como en el roster)
+		JPanel panelBuscar = new JPanel(new FlowLayout(FlowLayout.LEFT));
+		panelBuscar.add(new JLabel("Buscar (rival o fecha):"));
+		txtBuscarPartido = new JTextField(15);
+		panelBuscar.add(txtBuscarPartido);
+
+		JButton btnBuscarPartido = new JButton("Buscar");
+		panelBuscar.add(btnBuscarPartido);
+
+		panelBuscar.add(new JLabel("   Resultado:"));
+		cmbResultado = new JComboBox<>(new String[] { "Todos", "Victoria", "Derrota", "Empate", "Pendiente" });
+		panelBuscar.add(cmbResultado);
+
+		panel.add(panelBuscar, BorderLayout.NORTH);
+
+		btnBuscarPartido.addActionListener(e -> actualizarPartidos());
+		txtBuscarPartido.addActionListener(e -> actualizarPartidos()); // al pulsar Enter
+		cmbResultado.addActionListener(e -> actualizarPartidos());
+
 		// Asociamos cada botón con su método correspondiente
 		btnAnadirPartido.addActionListener(e -> anadirPartido());
 		btnModificarPartido.addActionListener(e -> modificarPartido());
@@ -418,7 +437,7 @@ public class VentanaDashboard extends JFrame {
 				    }
 					
 					// Obtener el partido seleccionado
-					Partido partido = partidos.get(fila);
+					Partido partido = partidosMostrados.get(fila);
 
 					// Guardar el resultado en la base de datos
 					if (!GestorBD.registrarResultado(
@@ -508,7 +527,8 @@ public class VentanaDashboard extends JFrame {
 	    }
 
 	    // Devolvemos el partido correspondiente a la fila seleccionada
-	    return partidos.get(tablaPartidos.convertRowIndexToModel(fila));
+	    // con el filtro la fila coincide con la posicion en partidosMostrados, no en partidos
+	    return partidosMostrados.get(tablaPartidos.convertRowIndexToModel(fila));
 	}
 	
 	// MODIFICAR UN PARTIDO EXISTENTE
@@ -609,6 +629,7 @@ public class VentanaDashboard extends JFrame {
 	        }
 	    };
 	    tablaEntrenamientos = new JTable(modeloEntrenamientos);
+	    tablaEntrenamientos.setRowHeight(28); // igual que enfermeria
 	    panel.add(new JScrollPane(tablaEntrenamientos), BorderLayout.CENTER);
 
 	    JPanel panelArriba = new JPanel(new FlowLayout(FlowLayout.RIGHT));
@@ -639,7 +660,7 @@ public class VentanaDashboard extends JFrame {
 		panel.setBorder(new EmptyBorder(10, 10, 10, 10));
  
 		panel.add(new JLabel("Jugadores lesionados:"), BorderLayout.NORTH);
- 
+
 		String[] columnas = { "Dorsal", "Jugador", "Lesión", "Inicio", "Recuperación estimada", "Días restantes" };
 		modeloLesiones = new DefaultTableModel(columnas, 0) {
 			private static final long serialVersionUID = 1L;
@@ -652,7 +673,7 @@ public class VentanaDashboard extends JFrame {
 		tablaLesiones = new JTable(modeloLesiones);
 		tablaLesiones.setRowHeight(28);
 		panel.add(new JScrollPane(tablaLesiones), BorderLayout.CENTER);
- 
+
 		// Abajo: botones
 		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER));
 		JButton btnRegistrar = new JButton("Registrar lesión");
@@ -1030,7 +1051,11 @@ public class VentanaDashboard extends JFrame {
 	
 	private void actualizarPartidos() {
 		modeloPartidos.setRowCount(0);
+		partidosMostrados.clear();
 	    Partido proximoPartido = null;
+
+	    String texto = txtBuscarPartido.getText().trim().toLowerCase();
+	    String resultadoElegido = (String) cmbResultado.getSelectedItem();
 
 	    for (Partido p : partidos) {
 	    	// Valores por defecto de un partido sin resultado
@@ -1055,10 +1080,19 @@ public class VentanaDashboard extends JFrame {
 	    	    }
 	    	}
 
-	        modeloPartidos.addRow(new Object[] {
-	            p.getFecha(), p.getRival(), p.getLocalizacion(), resultado, estado
-	        });
+	        // busqueda por rival o fecha y filtro por resultado, como en el roster
+	        boolean cumpleBusqueda = texto.isEmpty() || p.getRival().getNombre().toLowerCase().contains(texto)
+	                || p.getFecha().toString().contains(texto);
+	        boolean cumpleResultado = resultadoElegido.equals("Todos") || resultadoElegido.equals(estado);
 
+	        if (cumpleBusqueda && cumpleResultado) {
+	            partidosMostrados.add(p);
+	            modeloPartidos.addRow(new Object[] {
+	                p.getFecha(), p.getRival(), p.getLocalizacion(), resultado, estado
+	            });
+	        }
+
+	        // el proximo partido se busca entre todos, no solo los filtrados
 	        if (!p.tieneResultado() && proximoPartido == null) {
 	            proximoPartido = p;
 	        }
