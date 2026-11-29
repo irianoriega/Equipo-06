@@ -1,8 +1,6 @@
 package ui;
 
-import java.time.LocalDate;
 import jdbc.GestorBD;
-import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.SwingUtilities;
@@ -10,13 +8,9 @@ import javax.swing.SwingUtilities;
 import clase.Categoria;
 import clase.Entrenamiento;
 import clase.Equipo;
-import clase.EstadoJugador;
 import clase.Jugador;
-import clase.LocalizacionPartido;
-import clase.Nivel;
+import clase.Nivel;	
 import clase.Partido;
-import clase.Posicion;
-import clase.TipoEntrenamiento;
 
 
 public class Main {
@@ -73,8 +67,11 @@ public class Main {
 		
 		
 
-		// Mi equipo
-		Equipo equipo = new Equipo(1, "CB Bilbao", Categoria.SENIOR, Nivel.PROVINCIAL, "2026-2027");
+		// Mi equipo: si esta en la bd se cargan sus datos, si no se guarda este por defecto
+		Equipo equipo = new Equipo(0, "CB Bilbao", Categoria.SENIOR, Nivel.PROVINCIAL, "2026-2027");
+		if (!GestorBD.cargarEquipo(equipo)) {
+			GestorBD.insertarEquipo(equipo);
+		}
 
 		// Entrenamientos
 		

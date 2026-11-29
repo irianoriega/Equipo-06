@@ -13,6 +13,8 @@ public class GestorFotos {
 
 	// la imagen que sale cuando no hay foto, esta en este paquete para que vaya dentro del jar
 	private static final String RUTA_PLACEHOLDER = "player.png";
+	// el logo que sale cuando un equipo no tiene, igual que player.png
+	private static final String RUTA_PLACEHOLDER_LOGO = "team.png";
 	// las fotos importadas van fuera del jar
 	private static final String CARPETA_FOTOS = "resources/images";
 
@@ -50,5 +52,38 @@ public class GestorFotos {
 
 		Image imgEscalada = icono.getImage().getScaledInstance(ancho, alto, Image.SCALE_SMOOTH);
 		return new ImageIcon(imgEscalada);
+	}
+
+	// logo de un equipo (nuestro o rival), en la misma carpeta que las fotos.
+	// escala sin deformar
+	public static ImageIcon cargarLogo(String nombreArchivo, int tam) {
+		ImageIcon icono = null;
+
+		if (nombreArchivo != null && !nombreArchivo.trim().isEmpty()) {
+			File archivoLogo = new File(CARPETA_FOTOS, nombreArchivo);
+			if (archivoLogo.exists()) {
+				icono = new ImageIcon(archivoLogo.getAbsolutePath());
+			}
+		}
+
+		if (icono == null || icono.getIconWidth() <= 0) {
+			URL urlPlaceholder = GestorFotos.class.getResource(RUTA_PLACEHOLDER_LOGO);
+			if (urlPlaceholder != null) {
+				icono = new ImageIcon(urlPlaceholder);
+			} else {
+				return null;
+			}
+		}
+
+		int ancho = icono.getIconWidth();
+		int alto = icono.getIconHeight();
+		if (ancho >= alto) {
+			alto = alto * tam / ancho;
+			ancho = tam;
+		} else {
+			ancho = ancho * tam / alto;
+			alto = tam;
+		}
+		return new ImageIcon(icono.getImage().getScaledInstance(ancho, alto, Image.SCALE_SMOOTH));
 	}
 }

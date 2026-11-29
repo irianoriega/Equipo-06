@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS Equipo (
 	categoria      TEXT,              -- enum Categoria (SENIOR, JUNIOR...)
 	nivel          TEXT,              -- enum Nivel (PROVINCIAL, NACIONAL...)
 	temporada      TEXT,              -- por ejemplo 2026-2027
+	ruta_logo      TEXT,              -- archivo en resources/images (NULL = logo por defecto)
 	club_id        INTEGER,
 	entrenador_id  INTEGER,
 	FOREIGN KEY (club_id)       REFERENCES Club(id),
@@ -67,15 +68,23 @@ CREATE TABLE IF NOT EXISTS Jugador (
 	UNIQUE (equipo_id, dorsal)        -- no puede haber dos dorsales iguales en un equipo
 );
 
+-- Rival: equipo contra el que se juega, con su logo
+CREATE TABLE IF NOT EXISTS Rival (
+	id          INTEGER PRIMARY KEY AUTOINCREMENT,
+	nombre      TEXT NOT NULL UNIQUE,
+	ruta_logo   TEXT                  -- archivo en resources/images
+);
+
 -- Partido: lo juega un equipo contra un rival
 CREATE TABLE IF NOT EXISTS Partido (
 	id             INTEGER PRIMARY KEY AUTOINCREMENT,
-	rival          TEXT NOT NULL,
+	rival_id       INTEGER NOT NULL,
 	fecha          TEXT NOT NULL,
 	localizacion   TEXT,              -- enum LocalizacionPartido (LOCAL, VISITANTE)
 	puntos_equipo  INTEGER,           -- NULL mientras no se ha jugado
 	puntos_rival   INTEGER,           -- NULL mientras no se ha jugado
 	equipo_id      INTEGER,
+	FOREIGN KEY (rival_id)  REFERENCES Rival(id),
 	FOREIGN KEY (equipo_id) REFERENCES Equipo(id)
 );
 

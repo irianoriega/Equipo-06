@@ -7,7 +7,7 @@ import java.util.List;
 public class Partido {
 
     private int id;
-    private String rival;
+    private Rival rival;
     private LocalDate fecha;
     private LocalizacionPartido localizacion;
     private Integer puntosEquipo;
@@ -18,7 +18,7 @@ public class Partido {
         estadisticas = new ArrayList<>();
     }
 
-    public Partido(int id, String rival, LocalDate fecha,
+    public Partido(int id, Rival rival, LocalDate fecha,
                    LocalizacionPartido localizacion) {
         this.id = id;
         this.rival = rival;
@@ -35,11 +35,11 @@ public class Partido {
         this.id = id;
     }
 
-    public String getRival() {
+    public Rival getRival() {
         return rival;
     }
 
-    public void setRival(String rival) {
+    public void setRival(Rival rival) {
         this.rival = rival;
     }
 

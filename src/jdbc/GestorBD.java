@@ -14,13 +14,17 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+import clase.Categoria;
 import clase.Entrenamiento;
+import clase.Equipo;
 import clase.EstadoJugador;
 import clase.Jugador;
 import clase.Lesion;
 import clase.LocalizacionPartido;
+import clase.Nivel;
 import clase.Partido;
 import clase.Posicion;
+import clase.Rival;
 import clase.TipoEntrenamiento;
 import java.sql.Types;
 
@@ -103,6 +107,15 @@ public class GestorBD {
 			}
 			// 4. Procesar los datos devueltos: un CREATE TABLE no devuelve datos
 
+			pasarRivalesATabla(conn);
+
+			// en las bd antiguas Equipo no tenia logo
+			if (!tieneColumna(conn, "Equipo", "ruta_logo")) {
+				PreparedStatement stmt = conn.prepareStatement("ALTER TABLE Equipo ADD COLUMN ruta_logo TEXT;");
+				stmt.execute();
+				stmt.close();
+			}
+
 			// 5. Desconectar la BD
 			conn.close();
 			return true;
@@ -111,6 +124,41 @@ public class GestorBD {
 			System.err.println("Ha habido un error de JDBC/SQL al crear las tablas " + e.getMessage());
 			return false;
 		}
+	}
+
+	// en las bd antiguas el rival de Partido era un texto (columna rival).
+	// se crea un Rival por cada nombre y se cambia la columna por rival_id
+	private static void pasarRivalesATabla(Connection conn) throws SQLException {
+		if (!tieneColumna(conn, "Partido", "rival")) {
+			return;
+		}
+
+		String[] sentencias = {
+				"ALTER TABLE Partido ADD COLUMN rival_id INTEGER REFERENCES Rival(id);",
+				"INSERT OR IGNORE INTO Rival (nombre) SELECT DISTINCT rival FROM Partido;",
+				"UPDATE Partido SET rival_id = (SELECT id FROM Rival WHERE Rival.nombre = Partido.rival);",
+				"ALTER TABLE Partido DROP COLUMN rival;" };
+
+		for (String sentencia : sentencias) {
+			PreparedStatement stmt = conn.prepareStatement(sentencia);
+			stmt.execute();
+			stmt.close();
+		}
+	}
+
+	// mira si la tabla tiene esa columna (sirve para las bd antiguas)
+	private static boolean tieneColumna(Connection conn, String tabla, String columna) throws SQLException {
+		boolean tiene = false;
+		PreparedStatement stmt = conn.prepareStatement("PRAGMA table_info(" + tabla + ");");
+		ResultSet rs = stmt.executeQuery();
+		while (rs.next()) {
+			if (rs.getString("name").equals(columna)) {
+				tiene = true;
+			}
+		}
+		rs.close();
+		stmt.close();
+		return tiene;
 	}
 
 	// CARGAR TODOS LOS ENTRENAMIENTOS (SELECT)
@@ -260,9 +308,11 @@ public class GestorBD {
 	    List<Partido> partidos = new ArrayList<>();
 	    
 	    // Consulta SQL para obtener todos los partidos de la BD
-	    String sql = "SELECT id, rival, fecha, localizacion, "
-	            + "puntos_equipo, puntos_rival FROM Partido "
-	            + "ORDER BY fecha, id";
+	    // con el join se saca tambien el nombre y el logo del rival
+	    String sql = "SELECT p.id, p.fecha, p.localizacion, p.puntos_equipo, p.puntos_rival, "
+	            + "r.id AS rival_id, r.nombre, r.ruta_logo "
+	            + "FROM Partido p JOIN Rival r ON p.rival_id = r.id "
+	            + "ORDER BY p.fecha, p.id";
 	    
 	    // Establecemos la conexión con la base de datos
 	    try (Connection conn = conectar();
@@ -271,9 +321,10 @@ public class GestorBD {
 	    	
 	    	// Recorremos cada uno de los partidos obtenidos
 	        while (rs.next()) {
+	            Rival rival = new Rival(rs.getInt("rival_id"), rs.getString("nombre"), rs.getString("ruta_logo"));
 	            Partido p = new Partido(
 	                    rs.getInt("id"),
-	                    rs.getString("rival"),
+	                    rival,
 	                    LocalDate.parse(rs.getString("fecha")),
 	                    LocalizacionPartido.valueOf(rs.getString("localizacion"))
 	            );
@@ -310,7 +361,7 @@ public class GestorBD {
 		// Consulta SQL para insertar un nuevo partido en la BD
 		// Las interrogaciones se sustituiran por los datos del partido
 	    String sql = "INSERT INTO Partido "
-	            + "(rival, fecha, localizacion, puntos_equipo, puntos_rival) "
+	            + "(rival_id, fecha, localizacion, puntos_equipo, puntos_rival) "
 	            + "VALUES (?, ?, ?, ?, ?)";
 	    
 	    // Establecemos la conexion y preparamos la consulta SQL
@@ -318,7 +369,7 @@ public class GestorBD {
 	    try (Connection conn = conectar();
 	    		PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 	    	// Introducimos los datos del partido en la consulta SQL
-	    	stmt.setString(1, p.getRival());
+	    	stmt.setInt(1, p.getRival().getId());
 	        stmt.setString(2, p.getFecha().toString());
 	        stmt.setString(3, p.getLocalizacion().name());
 	        
@@ -360,14 +411,14 @@ public class GestorBD {
 	public static boolean actualizarPartido(Partido p) {
 		// Consulta SQL para modificar el rival, la fecha y la localizacion
 	    // del partido que tenga el identificador
-	    String sql = "UPDATE Partido SET rival = ?, "
+	    String sql = "UPDATE Partido SET rival_id = ?, "
 	            + "fecha = ?, localizacion = ? WHERE id = ?";
 	    
 	    // Establecemos la conexion con la BD y preparamos la consulta SQL
 	    try (Connection conn = conectar();
 	         PreparedStatement stmt = conn.prepareStatement(sql)) {
 	    	// Introducimos los datos
-	        stmt.setString(1, p.getRival());
+	        stmt.setInt(1, p.getRival().getId());
 	        stmt.setString(2, p.getFecha().toString());
 	        stmt.setString(3, p.getLocalizacion().name());
 	        stmt.setInt(4, p.getId());
@@ -433,6 +484,185 @@ public class GestorBD {
 
 	        return false;
 	    }
+	}
+
+	//// NUESTRO EQUIPO
+
+	// rellena el equipo con los datos de la bd. devuelve false si todavia no hay ninguno guardado
+	public static boolean cargarEquipo(Equipo equipo) {
+		boolean encontrado = false;
+
+		try {
+			Connection conn = conectar();
+
+			PreparedStatement stmt = conn.prepareStatement(
+					"SELECT id, nombre, categoria, nivel, temporada, ruta_logo FROM Equipo ORDER BY id LIMIT 1;");
+
+			ResultSet rs = stmt.executeQuery();
+
+			if (rs.next()) {
+				equipo.setId(rs.getInt("id"));
+				equipo.setNombre(rs.getString("nombre"));
+				// categoria y nivel pueden ser null
+				if (rs.getString("categoria") != null) {
+					equipo.setCategoria(Categoria.valueOf(rs.getString("categoria")));
+				}
+				if (rs.getString("nivel") != null) {
+					equipo.setNivel(Nivel.valueOf(rs.getString("nivel")));
+				}
+				equipo.setTemporada(rs.getString("temporada"));
+				equipo.setRutaLogo(rs.getString("ruta_logo"));
+				encontrado = true;
+			}
+
+			rs.close();
+			stmt.close();
+			conn.close();
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al cargar el equipo " + e.getMessage());
+		}
+		return encontrado;
+	}
+
+	// inserta el equipo y le pone el id que genera la bd
+	public static boolean insertarEquipo(Equipo equipo) {
+		try {
+			Connection conn = conectar();
+
+			PreparedStatement stmt = conn.prepareStatement(
+					"INSERT INTO Equipo (nombre, categoria, nivel, temporada, ruta_logo) VALUES (?, ?, ?, ?, ?);",
+					Statement.RETURN_GENERATED_KEYS);
+			stmt.setString(1, equipo.getNombre());
+			stmt.setString(2, equipo.getCategoria().name());
+			stmt.setString(3, equipo.getNivel().name());
+			stmt.setString(4, equipo.getTemporada());
+			stmt.setString(5, equipo.getRutaLogo());
+
+			stmt.executeUpdate();
+
+			ResultSet rs = stmt.getGeneratedKeys();
+			if (rs.next()) {
+				equipo.setId(rs.getInt(1));
+			}
+
+			rs.close();
+			stmt.close();
+			conn.close();
+			return true;
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al insertar el equipo " + e.getMessage());
+			return false;
+		}
+	}
+
+	// modifica los datos del equipo con ese id
+	public static boolean actualizarEquipo(Equipo equipo) {
+		try {
+			Connection conn = conectar();
+
+			PreparedStatement stmt = conn.prepareStatement(
+					"UPDATE Equipo SET nombre = ?, categoria = ?, nivel = ?, temporada = ?, ruta_logo = ? WHERE id = ?;");
+			stmt.setString(1, equipo.getNombre());
+			stmt.setString(2, equipo.getCategoria().name());
+			stmt.setString(3, equipo.getNivel().name());
+			stmt.setString(4, equipo.getTemporada());
+			stmt.setString(5, equipo.getRutaLogo());
+			stmt.setInt(6, equipo.getId());
+
+			int filas = stmt.executeUpdate();
+			boolean actualizado = filas > 0;
+
+			stmt.close();
+			conn.close();
+			return actualizado;
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al actualizar el equipo " + e.getMessage());
+			return false;
+		}
+	}
+
+	//// RIVALES
+
+	// carga los rivales ordenados por nombre
+	public static List<Rival> cargarRivales() {
+		List<Rival> rivales = new ArrayList<>();
+
+		try {
+			Connection conn = conectar();
+
+			PreparedStatement stmt = conn.prepareStatement(
+					"SELECT id, nombre, ruta_logo FROM Rival ORDER BY nombre;");
+
+			ResultSet rs = stmt.executeQuery();
+
+			while (rs.next()) {
+				rivales.add(new Rival(rs.getInt("id"), rs.getString("nombre"), rs.getString("ruta_logo")));
+			}
+
+			rs.close();
+			stmt.close();
+			conn.close();
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al cargar los rivales " + e.getMessage());
+		}
+		return rivales;
+	}
+
+	// inserta el rival y le pone el id que genera la bd
+	public static boolean insertarRival(Rival rival) {
+		try {
+			Connection conn = conectar();
+
+			PreparedStatement stmt = conn.prepareStatement(
+					"INSERT INTO Rival (nombre, ruta_logo) VALUES (?, ?);",
+					Statement.RETURN_GENERATED_KEYS);
+			stmt.setString(1, rival.getNombre());
+			stmt.setString(2, rival.getRutaLogo());
+
+			stmt.executeUpdate();
+
+			ResultSet rs = stmt.getGeneratedKeys();
+			if (rs.next()) {
+				rival.setId(rs.getInt(1));
+			}
+
+			rs.close();
+			stmt.close();
+			conn.close();
+			return true;
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al insertar el rival " + e.getMessage());
+			return false;
+		}
+	}
+
+	// modifica el nombre y el logo del rival con ese id
+	public static boolean actualizarRival(Rival rival) {
+		try {
+			Connection conn = conectar();
+
+			PreparedStatement stmt = conn.prepareStatement(
+					"UPDATE Rival SET nombre = ?, ruta_logo = ? WHERE id = ?;");
+			stmt.setString(1, rival.getNombre());
+			stmt.setString(2, rival.getRutaLogo());
+			stmt.setInt(3, rival.getId());
+
+			int filas = stmt.executeUpdate();
+			boolean actualizado = filas > 0;
+
+			stmt.close();
+			conn.close();
+			return actualizado;
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al actualizar el rival " + e.getMessage());
+			return false;
+		}
 	}
 
 	//// ROSTER

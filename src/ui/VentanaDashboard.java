@@ -1,10 +1,14 @@
 package ui;
  
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.File;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -13,6 +17,7 @@ import java.util.List;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -23,16 +28,19 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 
+import clase.Categoria;
 import clase.Entrenamiento;
 import clase.Equipo;
 import clase.EstadoJugador;
 import clase.Jugador;
 import clase.Lesion;
+import clase.Nivel;
 import clase.Partido;
 import clase.Posicion;
-import clase.TipoEntrenamiento;
+import clase.Rival;
 import hilos.AltaAutomatica;
 import jdbc.GestorBD;
 import util.GestorFotos;
@@ -40,8 +48,10 @@ import util.GestorFotos;
 import javax.swing.BorderFactory;
 
 public class VentanaDashboard extends JFrame {
- 
+
 	private static final long serialVersionUID = 1L;
+	// tamaño de los logos de proximo partido
+	private static final int TAM_LOGO_INICIO = 120;
  
 	private List<Jugador> jugadores;
 	private List<Partido> partidos;
@@ -53,6 +63,8 @@ public class VentanaDashboard extends JFrame {
 	 
 	// Inicio
 	private JLabel lblPartidoEquipos;
+	private JLabel lblLogoEquipo;
+	private JLabel lblLogoRival;
 	private JLabel lblPartidoFecha;
 	private JLabel lblPartidoLugar;
 	private JLabel lblTotal;
@@ -83,7 +95,15 @@ public class VentanaDashboard extends JFrame {
 	private DefaultTableModel modeloLesiones;
 	private JTable tablaLesiones;
 	private Thread hiloAltas;
-	
+
+	// Opciones
+	private JTextField txtNombreEquipo;
+	private JComboBox<Categoria> cmbCategoria;
+	private JComboBox<Nivel> cmbNivel;
+	private JTextField txtTemporada;
+	private JLabel lblLogoOpciones;
+	private String rutaLogoEquipo;
+
 	public VentanaDashboard(List<Jugador> jugadores, List<Partido> partidos, Equipo equipo, List<Entrenamiento> entrenamientos) {
 		super("HoopsManager - Equipo-06");
 		this.jugadores = jugadores;
@@ -107,9 +127,11 @@ public class VentanaDashboard extends JFrame {
 		pestanas.addTab("Entrenamientos", crearPanelEntrenamientos());
 		pestanas.addTab("Estadísticas", crearPanelEstadisticas());
 		pestanas.addTab("Enfermería", crearPanelEnfermeria());
- 
+		pestanas.addTab("Opciones", crearPanelOpciones());
+
 		add(pestanas);
- 
+
+		mostrarEquipo();
 		actualizarTodo();
 
 		// Hilo que da de alta automáticamente a los jugadores recuperados (cada 5 segundos)
@@ -144,14 +166,26 @@ public class VentanaDashboard extends JFrame {
 		JPanel centro = new JPanel(new GridLayout(1, 3, 10, 10));
  
 		// Columna 1: próximo partido
-		JPanel panelPartido = new JPanel(new GridLayout(3,1));
+		JPanel panelPartido = new JPanel(new BorderLayout(5, 5));
 		panelPartido.setBorder(BorderFactory.createTitledBorder("Próximo partido"));
+
+		// nuestro logo arriba, VS en medio y el del rival abajo, con el nombre debajo de cada logo
+		JPanel panelLogos = new JPanel(new GridLayout(3, 1));
+		lblLogoEquipo = crearLabelLogo();
 		lblPartidoEquipos = new JLabel("", JLabel.CENTER);
+		lblLogoRival = crearLabelLogo();
+		panelLogos.add(lblLogoEquipo);
+		panelLogos.add(lblPartidoEquipos);
+		panelLogos.add(lblLogoRival);
+
+		JPanel panelDatos = new JPanel(new GridLayout(2, 1));
 		lblPartidoFecha = new JLabel("", JLabel.CENTER);
 		lblPartidoLugar = new JLabel("", JLabel.CENTER);
-		panelPartido.add(lblPartidoEquipos, BorderLayout.CENTER);
-		panelPartido.add(lblPartidoFecha, BorderLayout.CENTER);
-		panelPartido.add(lblPartidoLugar, BorderLayout.CENTER);
+		panelDatos.add(lblPartidoFecha);
+		panelDatos.add(lblPartidoLugar);
+
+		panelPartido.add(panelLogos, BorderLayout.CENTER);
+		panelPartido.add(panelDatos, BorderLayout.SOUTH);
 		centro.add(panelPartido);
  
 		// Columna 2: líderes
@@ -255,8 +289,9 @@ public class VentanaDashboard extends JFrame {
 	//PESTAÑA CALENDARIO
 
 	private JPanel crearPanelCalendario() {
-		//panel principal
-		JPanel panel = new JPanel(new BorderLayout());
+		//panel principal (mismo margen que el roster)
+		JPanel panel = new JPanel(new BorderLayout(5, 5));
+		panel.setBorder(new EmptyBorder(10, 10, 10, 10));
 		JLabel titulo = new JLabel("Calendario de partidos");
 		//añado el titulo en un label
 		panel.add(titulo, BorderLayout.NORTH);
@@ -394,6 +429,8 @@ public class VentanaDashboard extends JFrame {
 	    // Abrimos el formulario para crear un partido nuevo
 	    VentanaPartido formulario = new VentanaPartido(this, null);
 	    formulario.setVisible(true);
+	    refrescarRivales();
+	    actualizarPartidos();
 
 	    // Obtenemos el partido creado en el formulario
 	    Partido nuevo = formulario.getResultado();
@@ -451,6 +488,8 @@ public class VentanaDashboard extends JFrame {
 	    // Abrimos el formulario con los datos del partido seleccionado
 	    VentanaPartido formulario = new VentanaPartido(this, seleccionado);
 	    formulario.setVisible(true);
+	    refrescarRivales();
+	    actualizarPartidos();
 
 	    // Obtenemos el partido con los datos modificados
 	    Partido modificado = formulario.getResultado();
@@ -591,7 +630,121 @@ public class VentanaDashboard extends JFrame {
 		return panel;
 	}
  
- 
+
+	// PESTAÑA OPCIONES
+	private JPanel crearPanelOpciones() {
+		JPanel panel = new JPanel(new BorderLayout(5, 5));
+		panel.setBorder(new EmptyBorder(10, 10, 10, 10));
+
+		JPanel panelEquipo = new JPanel(new BorderLayout(10, 10));
+		panelEquipo.setBorder(BorderFactory.createTitledBorder("Datos del equipo"));
+
+		// logo, igual que la foto en la ficha del jugador
+		JPanel panelLogo = new JPanel(new BorderLayout(5, 5));
+		panelLogo.setBorder(new EmptyBorder(10, 10, 10, 0));
+		lblLogoOpciones = new JLabel("", JLabel.CENTER);
+		lblLogoOpciones.setPreferredSize(new Dimension(120, 120));
+		lblLogoOpciones.setBorder(BorderFactory.createLineBorder(Color.GRAY));
+		JButton btnLogo = new JButton("Seleccionar logo");
+		panelLogo.add(lblLogoOpciones, BorderLayout.CENTER);
+		panelLogo.add(btnLogo, BorderLayout.SOUTH);
+		panelEquipo.add(panelLogo, BorderLayout.WEST);
+
+		JPanel panelForm = new JPanel(new GridLayout(4, 2, 5, 8));
+		panelForm.setBorder(new EmptyBorder(10, 20, 10, 20));
+		txtNombreEquipo = new JTextField();
+		cmbCategoria = new JComboBox<>(Categoria.values());
+		cmbNivel = new JComboBox<>(Nivel.values());
+		txtTemporada = new JTextField();
+		panelForm.add(new JLabel("Nombre:"));
+		panelForm.add(txtNombreEquipo);
+		panelForm.add(new JLabel("Categoría:"));
+		panelForm.add(cmbCategoria);
+		panelForm.add(new JLabel("Nivel:"));
+		panelForm.add(cmbNivel);
+		panelForm.add(new JLabel("Temporada:"));
+		panelForm.add(txtTemporada);
+		panelEquipo.add(panelForm, BorderLayout.CENTER);
+
+		// arriba para que no se estire hasta abajo
+		panel.add(panelEquipo, BorderLayout.NORTH);
+
+		// Abajo: botones
+		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER));
+		JButton btnGuardar = new JButton("Guardar cambios");
+		JButton btnDeshacer = new JButton("Deshacer cambios");
+		panelBotones.add(btnGuardar);
+		panelBotones.add(btnDeshacer);
+		panel.add(panelBotones, BorderLayout.SOUTH);
+
+		btnLogo.addActionListener(e -> seleccionarLogoEquipo());
+		btnGuardar.addActionListener(e -> guardarOpciones());
+		btnDeshacer.addActionListener(e -> rellenarOpciones());
+
+		rellenarOpciones();
+		return panel;
+	}
+
+	// pone en el formulario los datos guardados del equipo
+	private void rellenarOpciones() {
+		txtNombreEquipo.setText(equipo.getNombre());
+		cmbCategoria.setSelectedItem(equipo.getCategoria());
+		cmbNivel.setSelectedItem(equipo.getNivel());
+		txtTemporada.setText(equipo.getTemporada());
+		rutaLogoEquipo = equipo.getRutaLogo();
+		lblLogoOpciones.setIcon(GestorFotos.cargarLogo(rutaLogoEquipo, 110));
+	}
+
+	private void seleccionarLogoEquipo() {
+		JFileChooser selector = new JFileChooser();
+		selector.setFileFilter(new FileNameExtensionFilter("Imágenes (JPG, PNG)", "jpg", "jpeg", "png"));
+
+		if (selector.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+			try {
+				File archivoElegido = selector.getSelectedFile();
+				rutaLogoEquipo = GestorFotos.guardarFoto(archivoElegido);
+				lblLogoOpciones.setIcon(GestorFotos.cargarLogo(rutaLogoEquipo, 110));
+			} catch (IOException ex) {
+				JOptionPane.showMessageDialog(this, "No se pudo guardar la imagen.", "Error",
+						JOptionPane.ERROR_MESSAGE);
+			}
+		}
+	}
+
+	// primero se guarda en la bd y si va bien se cambia el equipo
+	private void guardarOpciones() {
+		String nombre = txtNombreEquipo.getText().trim();
+		String temporada = txtTemporada.getText().trim();
+		if (nombre.isEmpty()) {
+			JOptionPane.showMessageDialog(this, "El nombre del equipo no puede estar vacío.", "Error",
+					JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+
+		Equipo modificado = new Equipo(equipo.getId(), nombre, (Categoria) cmbCategoria.getSelectedItem(),
+				(Nivel) cmbNivel.getSelectedItem(), temporada);
+		modificado.setRutaLogo(rutaLogoEquipo);
+
+		if (GestorBD.actualizarEquipo(modificado)) {
+			equipo.setNombre(modificado.getNombre());
+			equipo.setCategoria(modificado.getCategoria());
+			equipo.setNivel(modificado.getNivel());
+			equipo.setTemporada(modificado.getTemporada());
+			equipo.setRutaLogo(modificado.getRutaLogo());
+			mostrarEquipo();
+			actualizarPartidos();
+			JOptionPane.showMessageDialog(this, "Datos del equipo guardados.");
+		} else {
+			mostrarErrorBD("guardar los datos del equipo");
+		}
+	}
+
+	// nombre y logo de nuestro equipo en la pestaña inicio
+	private void mostrarEquipo() {
+		lblLogoEquipo.setIcon(GestorFotos.cargarLogo(equipo.getRutaLogo(), TAM_LOGO_INICIO));
+		lblLogoEquipo.setText(equipo.getNombre());
+	}
+
 	// ACCIONES DE LOS BOTONES
 	// primero se cambia la bd y si va bien la lista
 	private void anadirJugador() {
@@ -858,16 +1011,40 @@ public class VentanaDashboard extends JFrame {
 	    }
 
 	    if (proximoPartido != null) {
-	    	lblPartidoEquipos.setText(equipo.getNombre() + " VS " + proximoPartido.getRival());
+	    	lblPartidoEquipos.setText("VS");
+	    	lblLogoRival.setIcon(GestorFotos.cargarLogo(proximoPartido.getRival().getRutaLogo(), TAM_LOGO_INICIO));
+	    	lblLogoRival.setText(proximoPartido.getRival().getNombre());
+	    	lblLogoRival.setVisible(true);
 	    	lblPartidoFecha.setText("Fecha: " + proximoPartido.getFecha());
 	    	lblPartidoLugar.setText("Lugar: " + proximoPartido.getLocalizacion());
 	    } else {
-	    	lblPartidoEquipos.setText("No hay partidos pendientes");
-	    	lblPartidoFecha.setText("");
+	    	lblPartidoEquipos.setText("");
+	    	lblLogoRival.setVisible(false);
+	    	lblPartidoFecha.setText("No hay partidos pendientes");
 	    	lblPartidoLugar.setText("");
 	    }
 	}
 	
+	// label con el logo arriba y el nombre debajo
+	private JLabel crearLabelLogo() {
+		JLabel lbl = new JLabel("", JLabel.CENTER);
+		lbl.setVerticalTextPosition(JLabel.BOTTOM);
+		lbl.setHorizontalTextPosition(JLabel.CENTER);
+		return lbl;
+	}
+
+	// vuelve a leer los rivales de la bd por si se ha cambiado alguno (nombre o logo) en el formulario
+	private void refrescarRivales() {
+		List<Rival> rivales = GestorBD.cargarRivales();
+		for (Partido p : partidos) {
+			for (Rival r : rivales) {
+				if (r.getId() == p.getRival().getId()) {
+					p.setRival(r);
+				}
+			}
+		}
+	}
+
 	private void actualizarEntrenamientos() {
 		modeloEntrenamientos.setRowCount(0);
 		

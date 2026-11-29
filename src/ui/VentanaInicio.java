@@ -39,6 +39,7 @@ public class VentanaInicio extends JFrame {
 	private static final int PESTANA_ENTRENAMIENTOS = 3;
 	private static final int PESTANA_ESTADISTICAS = 4;
 	private static final int PESTANA_ENFERMERIA = 5;
+	private static final int PESTANA_OPCIONES = 6;
 
 	// creamos los colores que vamos a usar:
 	//He usado la IA para sacar los numeritos de los colores
@@ -142,9 +143,7 @@ public class VentanaInicio extends JFrame {
 		btnEntrenamientos.addActionListener(e -> abrirSeccion(PESTANA_ENTRENAMIENTOS));
 		btnEstadisticas.addActionListener(e -> abrirSeccion(PESTANA_ESTADISTICAS));
 		btnLesiones.addActionListener(e -> abrirSeccion(PESTANA_ENFERMERIA));
-		btnConfiguracion.addActionListener(e -> JOptionPane.showMessageDialog(this,
-				"La configuración estará disponible próximamente.", "Configuración",
-				JOptionPane.INFORMATION_MESSAGE));  //este parte todavia no esta creada asique he añadio un mensaje informativo
+		btnConfiguracion.addActionListener(e -> abrirSeccion(PESTANA_OPCIONES)); // abre la pestaña opciones
 		btnSalir.addActionListener(e -> salir()); //el metodo esta implementado abajo
 
 		return panel;

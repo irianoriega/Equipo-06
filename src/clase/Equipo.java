@@ -10,6 +10,7 @@ public class Equipo {
     private Categoria categoria;
     private Nivel nivel;
     private String temporada;
+    private String rutaLogo; // null = logo por defecto
     private Club club;
     private Entrenador entrenador;
 
@@ -77,6 +78,14 @@ public class Equipo {
 
     public void setTemporada(String temporada) {
         this.temporada = temporada;
+    }
+
+    public String getRutaLogo() {
+        return rutaLogo;
+    }
+
+    public void setRutaLogo(String rutaLogo) {
+        this.rutaLogo = rutaLogo;
     }
 
     public Club getClub() {
