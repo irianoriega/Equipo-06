@@ -16,6 +16,7 @@ import java.util.List;
 import clase.Entrenamiento;
 import clase.EstadoJugador;
 import clase.Jugador;
+import clase.Lesion;
 import clase.LocalizacionPartido;
 import clase.Partido;
 import clase.Posicion;
@@ -595,6 +596,138 @@ public class GestorBD {
 
 		} catch (SQLException e) {
 			System.err.println("Ha habido un error de JDBC/SQL al eliminar el jugador " + e.getMessage());
+			return false;
+		}
+	}
+
+	//// ENFERMERÍA (LESIONES)
+	// CARGAR TODAS LAS LESIONES (SELECT)
+	// En la BD solo está el id del jugador (jugador_id), así que se recibe la lista de
+	// jugadores ya cargada para enlazar cada lesión con su objeto Jugador.
+	// Devuelve la lista ordenada por fecha de inicio. Si hay un error, la devuelve vacía.
+	public static List<Lesion> cargarLesiones(List<Jugador> jugadores) {
+		List<Lesion> lesiones = new ArrayList<>();
+
+		try {
+			// 1. Abrir la conexión con la base de datos
+			Connection conn = conectar();
+
+			// 2. Crear la sentencia SQL
+			PreparedStatement stmt = conn.prepareStatement(
+					"SELECT id, jugador_id, tipo_lesion, fecha_inicio, fecha_estimada_recuperacion, observaciones "
+							+ "FROM Lesion ORDER BY fecha_inicio, id;");
+
+			// 3. Ejecutar la sentencia SELECT
+			ResultSet rs = stmt.executeQuery();
+
+			// 4. Procesar los datos devueltos: cada vuelta del while es una fila
+			while (rs.next()) {
+				int id = rs.getInt("id");
+				int jugadorId = rs.getInt("jugador_id");
+				String tipoLesion = rs.getString("tipo_lesion");
+				LocalDate fechaInicio = LocalDate.parse(rs.getString("fecha_inicio")); // "2026-11-27" -> LocalDate
+				String observaciones = rs.getString("observaciones");
+
+				// La fecha de recuperación puede ser NULL (lesión sin fecha estimada)
+				LocalDate fechaRecuperacion = null;
+				String textoRecuperacion = rs.getString("fecha_estimada_recuperacion");
+				if (textoRecuperacion != null) {
+					fechaRecuperacion = LocalDate.parse(textoRecuperacion);
+				}
+
+				// Buscamos el jugador con ese id en la lista
+				Jugador jugador = null;
+				for (Jugador j : jugadores) {
+					if (j.getId() == jugadorId) {
+						jugador = j;
+					}
+				}
+
+				if (jugador != null) {
+					lesiones.add(new Lesion(id, jugador, tipoLesion, fechaInicio, fechaRecuperacion, observaciones));
+				}
+			}
+
+			// 5. Desconectar la BD
+			rs.close();
+			stmt.close();
+			conn.close();
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al cargar las lesiones " + e.getMessage());
+		}
+		return lesiones;
+	}
+
+	// INSERTAR UNA LESIÓN (INSERT)
+	// La BD le asigna el id (AUTOINCREMENT) y se lo guardamos al objeto con setId().
+	public static boolean insertarLesion(Lesion lesion) {
+		try {
+			// 1. Abrir la conexión con la base de datos
+			Connection conn = conectar();
+
+			// 2. Crear la sentencia SQL: cada ? se rellena después con un set...()
+			PreparedStatement stmt = conn.prepareStatement(
+					"INSERT INTO Lesion (jugador_id, tipo_lesion, fecha_inicio, fecha_estimada_recuperacion, observaciones) "
+							+ "VALUES (?, ?, ?, ?, ?);",
+					Statement.RETURN_GENERATED_KEYS); // para poder recuperar el id generado
+			stmt.setInt(1, lesion.getJugador().getId());
+			stmt.setString(2, lesion.getTipoLesion());
+			stmt.setString(3, lesion.getFechaInicio().toString()); // LocalDate -> "2026-11-27"
+			// Si no hay fecha estimada de recuperación se guarda NULL
+			if (lesion.getFechaEstimadaRecuperacion() != null) {
+				stmt.setString(4, lesion.getFechaEstimadaRecuperacion().toString());
+			} else {
+				stmt.setNull(4, Types.VARCHAR);
+			}
+			stmt.setString(5, lesion.getObservaciones());
+
+			// 3. Ejecutar la sentencia
+			stmt.executeUpdate();
+
+			// 4. Procesar los datos devueltos: el id que ha generado la BD
+			ResultSet rs = stmt.getGeneratedKeys();
+			if (rs.next()) {
+				lesion.setId(rs.getInt(1));
+			}
+
+			// 5. Desconectar la BD
+			rs.close();
+			stmt.close();
+			conn.close();
+			return true;
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al insertar la lesión " + e.getMessage());
+			return false;
+		}
+	}
+
+	// ELIMINAR UNA LESIÓN (DELETE)
+	// Se usa al dar de alta a un jugador: la lesión deja de estar en la enfermería.
+	public static boolean eliminarLesion(int id) {
+		try {
+			// 1. Abrir la conexión con la base de datos
+			Connection conn = conectar();
+
+			// 2. Crear la sentencia SQL
+			PreparedStatement stmt = conn.prepareStatement(
+					"DELETE FROM Lesion WHERE id = ?;");
+			stmt.setInt(1, id);
+
+			// 3. Ejecutar la sentencia: devuelve cuántas filas ha borrado
+			int filas = stmt.executeUpdate();
+
+			// 4. Procesar los datos devueltos: si no se ha borrado ninguna fila, ese id no existía
+			boolean eliminado = filas > 0;
+
+			// 5. Desconectar la BD
+			stmt.close();
+			conn.close();
+			return eliminado;
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al eliminar la lesión " + e.getMessage());
 			return false;
 		}
 	}

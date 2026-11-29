@@ -12,7 +12,7 @@ import javax.swing.ImageIcon;
 public class GestorFotos {
 
 	private static final String RUTA_PLACEHOLDER = "resources/images/player.png"; //la imagen que sale cuando no la especificas
-	private static final String CARPETA_FOTOS = "data/img";
+	private static final String CARPETA_FOTOS = "resources/images";
 
 	public static String guardarFoto(File archivoOrigen) throws IOException {
 		File carpetaDestino = new File(CARPETA_FOTOS);
