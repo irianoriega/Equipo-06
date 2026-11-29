@@ -630,6 +630,8 @@ public class VentanaDashboard extends JFrame {
 	    };
 	    tablaEntrenamientos = new JTable(modeloEntrenamientos);
 	    tablaEntrenamientos.setRowHeight(28); // igual que enfermeria
+	    // la asistencia ("3/5") se ve como barra de progreso
+	    tablaEntrenamientos.getColumnModel().getColumn(2).setCellRenderer(new RendererProgreso());
 	    panel.add(new JScrollPane(tablaEntrenamientos), BorderLayout.CENTER);
 
 	    JPanel panelArriba = new JPanel(new FlowLayout(FlowLayout.RIGHT));

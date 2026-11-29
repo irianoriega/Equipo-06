@@ -100,6 +100,8 @@ public class PanelEstadisticas extends JPanel {
 
 		JTable tabla = new JTable(modeloTabla);
 		tabla.setRowHeight(28); // misma estetica que las tablas del dashboard
+		// los entrenamientos ("3/5") se ven como barra de progreso
+		tabla.getColumnModel().getColumn(6).setCellRenderer(new RendererProgreso());
 
 		tabla.getColumnModel().getColumn(0).setPreferredWidth(50);
 		tabla.getColumnModel().getColumn(1).setPreferredWidth(170);
