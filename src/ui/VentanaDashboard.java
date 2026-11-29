@@ -273,11 +273,28 @@ public class VentanaDashboard extends JFrame {
 		//tabla partidos es una variable global, la utilizo en mi metodo
 		tablaPartidos = new JTable(modeloPartidos);
 		
-		
-		//Registrar Resultados
+		// Creamos los NUEVOS botones de gestión de partidos
 		JButton botonResultado = new JButton("Registrar resultado");
-		
-		panel.add(botonResultado, BorderLayout.SOUTH);
+		JButton btnAnadirPartido = new JButton("Añadir partido");
+		JButton btnModificarPartido = new JButton("Modificar");
+		JButton btnEliminarPartido = new JButton("Eliminar");
+
+		// Creamos un panel para colocar todos los botones juntos
+		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER));
+
+		// Añadimos los botones al panel
+		panelBotones.add(btnAnadirPartido);
+		panelBotones.add(btnModificarPartido);
+		panelBotones.add(btnEliminarPartido);
+		panelBotones.add(botonResultado);
+
+		// Colocamos el panel de botones debajo de la tabla
+		panel.add(panelBotones, BorderLayout.SOUTH);
+
+		// Asociamos cada botón con su método correspondiente
+		btnAnadirPartido.addActionListener(e -> anadirPartido());
+		btnModificarPartido.addActionListener(e -> modificarPartido());
+		btnEliminarPartido.addActionListener(e -> eliminarPartido());
 		
 		//action listener para elegir el partido
 		botonResultado.addActionListener(e -> {
@@ -360,7 +377,7 @@ public class VentanaDashboard extends JFrame {
 			}
 		});
 		
-		//Le meto scroll a la tabla
+		//le pongo scroll a la tabla
 		JScrollPane scroll = new JScrollPane(tablaPartidos);
 		
 		panel.add(scroll, BorderLayout.CENTER);
@@ -368,6 +385,136 @@ public class VentanaDashboard extends JFrame {
 		
 		return panel;
 	}
+	
+	// AÑADIR UN NUEVO PARTIDO
+	private void anadirPartido() {
+
+	    // Abrimos el formulario para crear un partido nuevo
+	    VentanaPartido formulario = new VentanaPartido(this, null);
+	    formulario.setVisible(true);
+
+	    // Obtenemos el partido creado en el formulario
+	    Partido nuevo = formulario.getResultado();
+
+	    // Si el usuario ha cancelado, no hacemos nada
+	    if (nuevo == null) {
+	        return;
+	    }
+
+	    // Guardamos el nuevo partido en la base de datos
+	    if (GestorBD.insertarPartido(nuevo)) {
+	        partidos.add(nuevo);
+	        
+	        // Actualizamos la tabla de partidos
+	        actualizarPartidos();
+
+	    } else {
+
+	        // Mostramos un mensaje si ocurre algun error en la BD
+	        mostrarErrorBD("guardar el partido");
+	    }
+	}
+	
+	// OBTENER EL PARTIDO SELECCIONADO EN LA TABLA
+	private Partido getPartidoSeleccionado() {
+
+	    // Obtenemos la fila seleccionada por el usuario
+	    int fila = tablaPartidos.getSelectedRow();
+
+	    // Comprobamos si se ha seleccionado algun partido
+	    if (fila == -1) {
+
+	        JOptionPane.showMessageDialog(this,
+	                "Selecciona primero un partido de la tabla.",
+	                "Aviso", JOptionPane.WARNING_MESSAGE);
+
+	        return null;
+	    }
+
+	    // Devolvemos el partido correspondiente a la fila seleccionada
+	    return partidos.get(tablaPartidos.convertRowIndexToModel(fila));
+	}
+	
+	// MODIFICAR UN PARTIDO EXISTENTE
+	private void modificarPartido() {
+
+	    // Obtenemos el partido seleccionado en la tabla
+	    Partido seleccionado = getPartidoSeleccionado();
+
+	    // Si no se ha seleccionado ningun partido, cancelamos
+	    if (seleccionado == null) {
+	        return;
+	    }
+
+	    // Abrimos el formulario con los datos del partido seleccionado
+	    VentanaPartido formulario = new VentanaPartido(this, seleccionado);
+	    formulario.setVisible(true);
+
+	    // Obtenemos el partido con los datos modificados
+	    Partido modificado = formulario.getResultado();
+
+	    // Si el usuario ha cancelado, no hacemos nada
+	    if (modificado == null) {
+	        return;
+	    }
+
+	    // Actualizamos el partido en la base de datos
+	    if (GestorBD.actualizarPartido(modificado)) {
+
+	        // Copiamos los nuevos datos al partido original
+	        seleccionado.setRival(modificado.getRival());
+	        seleccionado.setFecha(modificado.getFecha());
+	        seleccionado.setLocalizacion(modificado.getLocalizacion());
+
+	        // Actualizamos la tabla del calendario
+	        actualizarPartidos();
+
+	    } else {
+
+	        // Mostramos un mensaje si ocurre algún error
+	        mostrarErrorBD("modificar el partido");
+	    }
+	}
+	
+	// ELIMINAR UN PARTIDO EXISTENTE
+	private void eliminarPartido() {
+
+	    // Obtenemos el partido seleccionado en la tabla
+	    Partido seleccionado = getPartidoSeleccionado();
+
+	    // Si no se ha seleccionado ningun partido, cancelamos
+	    if (seleccionado == null) {
+	        return;
+	    }
+
+	    // Pedimos confirmación antes de eliminar el partido
+	    int respuesta = JOptionPane.showConfirmDialog(this,
+	            "¿Seguro que quieres eliminar el partido contra "
+	            + seleccionado.getRival() + " del "
+	            + seleccionado.getFecha() + "?",
+	            "Confirmar", JOptionPane.YES_NO_OPTION);
+
+	    // Si el usuario confirma la eliminacion:
+	    if (respuesta == JOptionPane.YES_OPTION) {
+
+	        // Eliminamos el partido de la base de datos
+	        if (GestorBD.eliminarPartido(seleccionado.getId())) {
+
+	            // Eliminamos el partido de la lista de Java
+	            partidos.remove(seleccionado);
+
+	            // Actualizamos la tabla del calendario
+	            actualizarPartidos();
+
+	        } else {
+
+	            // Mostramos un mensaje si ocurre algún error
+	            mostrarErrorBD("eliminar el partido");
+	        }
+	    }
+	}
+	
+	
 	
 	// PESTAÑA ENTRENAMIENTOS
 	private JPanel crearPanelEntrenamientos() {
