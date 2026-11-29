@@ -14,7 +14,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 import clase.Entrenamiento;
+import clase.LocalizacionPartido;
+import clase.Partido;
 import clase.TipoEntrenamiento;
+import java.sql.Types;
+
 
 // Todo lo que tiene que ver con la base de datos está en esta clase.
 // La BD es resources/db/hoopsmanager.db y su estructura está en resources/db/hoopsmanager.sql
@@ -232,5 +236,187 @@ public class GestorBD {
 			System.err.println("Ha habido un error de JDBC/SQL al eliminar el entrenamiento " + e.getMessage());
 			return false;
 		}
+	}
+	
+	////PARTIDOS
+	// CARGAR TODOS LOS PARTIDOS
+	public static List<Partido> cargarPartidos() {
+		// Lista vacia donde guardamos los partidos
+	    List<Partido> partidos = new ArrayList<>();
+	    
+	    // Consulta SQL para obtener todos los partidos de la BD
+	    String sql = "SELECT id, rival, fecha, localizacion, "
+	            + "puntos_equipo, puntos_rival FROM Partido "
+	            + "ORDER BY fecha, id";
+	    
+	    // Establecemos la conexión con la base de datos
+	    try (Connection conn = conectar();
+	         PreparedStatement stmt = conn.prepareStatement(sql);
+	         ResultSet rs = stmt.executeQuery()) {
+	    	
+	    	// Recorremos cada uno de los partidos obtenidos
+	        while (rs.next()) {
+	            Partido p = new Partido(
+	                    rs.getInt("id"),
+	                    rs.getString("rival"),
+	                    LocalDate.parse(rs.getString("fecha")),
+	                    LocalizacionPartido.valueOf(rs.getString("localizacion"))
+	            );
+	            
+	            // Obtenemos los puntos de nuestro equipo
+	            int puntosEquipo = rs.getInt("puntos_equipo");
+	            // Comprobamos si los puntos son NULL en la BD
+	            boolean sinPuntosEquipo = rs.wasNull();
+	            
+	            // Obtenemos los puntos del equipo rival
+	            int puntosRival = rs.getInt("puntos_rival");
+	            // Comprobamos si los puntos son NULL en la BD
+	            boolean sinPuntosRival = rs.wasNull();
+
+	            // Si ambos tienen puntos registrar resultado
+	            if (!sinPuntosEquipo && !sinPuntosRival) {
+	                p.registrarResultado(puntosEquipo, puntosRival);
+	            }
+	            
+	            // Añadimos el partido a nuestra lista de partidos
+	            partidos.add(p);
+	        }
+	        
+	    } catch (SQLException e) {
+	        System.err.println("Error al cargar partidos: "
+	                + e.getMessage());
+	    }
+
+	    return partidos;
+	}
+	
+	// INSERTAR UN PARTIDO (INSERT)
+	public static boolean insertarPartido(Partido p) {
+		// Consulta SQL para insertar un nuevo partido en la BD
+		// Las interrogaciones se sustituiran por los datos del partido
+	    String sql = "INSERT INTO Partido "
+	            + "(rival, fecha, localizacion, puntos_equipo, puntos_rival) "
+	            + "VALUES (?, ?, ?, ?, ?)";
+	    
+	    // Establecemos la conexion y preparamos la consulta SQL
+	    // RETURN_GENERATED_KEYS permite recuperar el ID generado por la BD
+	    try (Connection conn = conectar();
+	    		PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+	    	// Introducimos los datos del partido en la consulta SQL
+	    	stmt.setString(1, p.getRival());
+	        stmt.setString(2, p.getFecha().toString());
+	        stmt.setString(3, p.getLocalizacion().name());
+	        
+	        // Comprobamos si el partido tiene un resultado registrado
+	        // Si tiene resultado, guardamos los puntos de ambos equipos
+	        if (p.tieneResultado()) {
+	            stmt.setInt(4, p.getPuntosEquipo());
+	            stmt.setInt(5, p.getPuntosRival());
+	        } 
+	        // Si no tiene resultado, guardamos los puntos como NULL
+            // Esto indica que el partido esta pendiente
+	        else {
+	            stmt.setNull(4, Types.INTEGER);
+	            stmt.setNull(5, Types.INTEGER);
+	        }
+	        // Ejecutamos la consulta para comprobar si se inserta el partido
+	        if (stmt.executeUpdate() == 0) {
+	            return false;
+	        }
+	        
+	        // Recuperamos el ID generado automaticamente por la BD
+	        try (ResultSet rs = stmt.getGeneratedKeys()) {
+	        	// Comprobamos si se ha generado un ID y se lo asignamos al partido
+	            if (rs.next()) {
+	                p.setId(rs.getInt(1));
+	                return true;
+	            }
+	        }
+
+	    } catch (SQLException e) {
+	        System.err.println("Error al insertar partido: "
+	                + e.getMessage());
+	    }
+
+	    return false;
+	}
+	
+	// MODIFICAR UN PARTIDO
+	public static boolean actualizarPartido(Partido p) {
+		// Consulta SQL para modificar el rival, la fecha y la localizacion
+	    // del partido que tenga el identificador
+	    String sql = "UPDATE Partido SET rival = ?, "
+	            + "fecha = ?, localizacion = ? WHERE id = ?";
+	    
+	    // Establecemos la conexion con la BD y preparamos la consulta SQL
+	    try (Connection conn = conectar();
+	         PreparedStatement stmt = conn.prepareStatement(sql)) {
+	    	// Introducimos los datos
+	        stmt.setString(1, p.getRival());
+	        stmt.setString(2, p.getFecha().toString());
+	        stmt.setString(3, p.getLocalizacion().name());
+	        stmt.setInt(4, p.getId());
+
+	        return stmt.executeUpdate() > 0;
+
+	    } catch (SQLException e) {
+	        System.err.println("Error al modificar partido: "
+	                + e.getMessage());
+
+	        return false;
+	    }
+	}
+	
+	// GUARDAR EL RESULTADO DE UN PARTIDO
+	public static boolean registrarResultado(int id,
+	        int puntosEquipo, int puntosRival) {
+		
+		// Comprobamos que las puntuaciones no sean negativas
+	    // Si alguna es negativa, cancelamos la operacion
+	    if (puntosEquipo < 0 || puntosRival < 0) {
+	        return false;
+	    }
+	    
+	    // Consulta SQL para actualizar los puntos de ambos equipos
+	    // del partido que tenga el identificador
+	    String sql = "UPDATE Partido SET puntos_equipo = ?, "
+	            + "puntos_rival = ? WHERE id = ?";
+	    
+	    // Establecemos la conexion con la BD y preparamos la consulta SQL
+	    try (Connection conn = conectar();
+	         PreparedStatement stmt = conn.prepareStatement(sql)) {
+	    	// Introducimos los datos
+	        stmt.setInt(1, puntosEquipo);
+	        stmt.setInt(2, puntosRival);
+	        stmt.setInt(3, id);
+
+	        return stmt.executeUpdate() > 0;
+
+	    } catch (SQLException e) {
+	        System.err.println("Error al guardar resultado: "
+	                + e.getMessage());
+
+	        return false;
+	    }
+	}
+	
+	// ELIMINAR UN PARTIDO (DELETE)
+	public static boolean eliminarPartido(int id) {
+		// Consulta SQL para eliminar partido por identificador
+	    String sql = "DELETE FROM Partido WHERE id = ?";
+	    // Establecemos la conexión con la BD y preparamos la consulta SQL
+	    try (Connection conn = conectar();
+	         PreparedStatement stmt = conn.prepareStatement(sql)) {
+	    	// Indicamos el ID del partido que queremos eliminar
+	        stmt.setInt(1, id);
+
+	        return stmt.executeUpdate() > 0;
+
+	    } catch (SQLException e) {
+	        System.err.println("Error al eliminar partido: "
+	                + e.getMessage());
+
+	        return false;
+	    }
 	}
 }

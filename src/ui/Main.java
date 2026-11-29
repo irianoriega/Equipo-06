@@ -30,25 +30,37 @@ public class Main {
 		jugadores.add(new Jugador(4,"Pablo", "Martinez", 10, Posicion.ALA_PIVOT, 21, 200, 95, EstadoJugador.DISPONIBLE));
 		jugadores.add(new Jugador(5,"Ivan", "Torres", 15, Posicion.PIVOT, 23, 205, 102, EstadoJugador.DISPONIBLE));
 
-		// Partidos
-		List<Partido> partidos = new ArrayList<>();
-		Partido partido1 = new Partido(1, "CB Valencia", LocalDate.of(2026, 11, 22), LocalizacionPartido.LOCAL);
-		partido1.registrarResultado(78, 65);
-		partidos.add(partido1 );
-
-		Partido partido2 = new Partido(2, "CB Madrid", LocalDate.of(2026, 11, 29), LocalizacionPartido.VISITANTE);
-		partido2.registrarResultado(62, 70);
-		partidos.add(partido2);
-
-		Partido partido3 = new Partido(3, "CB Sevilla", LocalDate.of(2026, 12, 6), LocalizacionPartido.LOCAL);
-		partido3.registrarResultado(85, 80);
-		partidos.add(partido3);
-
-		partidos.add(new Partido(4, "CB Zaragoza", LocalDate.of(2026, 12, 13), LocalizacionPartido.VISITANTE));
-		partidos.add(new Partido(5, "CB Canarias", LocalDate.of(2026, 12, 20), LocalizacionPartido.LOCAL));
-		partidos.add(new Partido(6, "CB Burgos", LocalDate.of(2026, 12, 27), LocalizacionPartido.LOCAL));
-		partidos.add(new Partido(7, "CB Valencia", LocalDate.of(2027, 1, 3), LocalizacionPartido.LOCAL));
-		partidos.add(new Partido(8, "CB Murcia", LocalDate.of(2027, 1, 10), LocalizacionPartido.LOCAL));
+//		// Partidos
+//		List<Partido> partidos = new ArrayList<>();
+//		Partido partido1 = new Partido(1, "CB Valencia", LocalDate.of(2026, 11, 22), LocalizacionPartido.LOCAL);
+//		partido1.registrarResultado(78, 65);
+//		partidos.add(partido1 );
+//
+//		Partido partido2 = new Partido(2, "CB Madrid", LocalDate.of(2026, 11, 29), LocalizacionPartido.VISITANTE);
+//		partido2.registrarResultado(62, 70);
+//		partidos.add(partido2);
+//
+//		Partido partido3 = new Partido(3, "CB Sevilla", LocalDate.of(2026, 12, 6), LocalizacionPartido.LOCAL);
+//		partido3.registrarResultado(85, 80);
+//		partidos.add(partido3);
+//
+//		partidos.add(new Partido(4, "CB Zaragoza", LocalDate.of(2026, 12, 13), LocalizacionPartido.VISITANTE));
+//		partidos.add(new Partido(5, "CB Canarias", LocalDate.of(2026, 12, 20), LocalizacionPartido.LOCAL));
+//		partidos.add(new Partido(6, "CB Burgos", LocalDate.of(2026, 12, 27), LocalizacionPartido.LOCAL));
+//		partidos.add(new Partido(7, "CB Valencia", LocalDate.of(2027, 1, 3), LocalizacionPartido.LOCAL));
+//		partidos.add(new Partido(8, "CB Murcia", LocalDate.of(2027, 1, 10), LocalizacionPartido.LOCAL));
+		
+		////Ahora los partidos los cargamos con la base de datos
+		// Base de datos
+		GestorBD.cargarDriver();
+		//creamos todas las tablas que falten
+		if (!GestorBD.crearTablas()) {
+		    return;
+		}
+		// Partidos: cargamos los partidos almacenados en la BD
+		List<Partido> partidos = GestorBD.cargarPartidos();
+		
+		
 
 		// Mi equipo
 		Equipo equipo = new Equipo(1, "CB Bilbao", Categoria.SENIOR, Nivel.PROVINCIAL, "2026-2027");
@@ -57,7 +69,8 @@ public class Main {
 		
 		
 		// Base de datos: crea las tablas que falten 
-				GestorBD.crearTablas();
+				// (lo dejo comentado porque es el mismo metodo que acabo de implementar arriba)
+//				GestorBD.crearTablas();
 				// Entrenamientos: se cargan de la base de datos 
 				List<Entrenamiento> entrenamientos = GestorBD.cargarEntrenamientos();
 				

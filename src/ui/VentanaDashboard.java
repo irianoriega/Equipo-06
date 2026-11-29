@@ -254,7 +254,8 @@ public class VentanaDashboard extends JFrame {
 		//tabla partidos es una variable global, la utilizo en mi metodo
 		tablaPartidos = new JTable(modeloPartidos);
 		
-		//Añadir Resultados
+		
+		//Registrar Resultados
 		JButton botonResultado = new JButton("Registrar resultado");
 		
 		panel.add(botonResultado, BorderLayout.SOUTH);
@@ -306,10 +307,27 @@ public class VentanaDashboard extends JFrame {
 				        return;
 				    }
 					
-					//actualizo los resultados del partido
+					// Obtener el partido seleccionado
 					Partido partido = partidos.get(fila);
+
+					// Guardar el resultado en la base de datos
+					if (!GestorBD.registrarResultado(
+					        partido.getId(), puntosEquipo, puntosRival)) {
+
+					    JOptionPane.showMessageDialog(
+					            this,
+					            "No se ha podido guardar el resultado.",
+					            "Error",
+					            JOptionPane.ERROR_MESSAGE
+					    );
+
+					    return;
+					}
+
+					// Actualizar el objeto Partido
 					partido.registrarResultado(puntosEquipo, puntosRival);
-					//actualizo la tabla
+
+					// Actualizar la tabla
 					actualizarPartidos();
 					
 				} catch(NumberFormatException ex) {
