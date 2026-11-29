@@ -3,17 +3,18 @@ package ui;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
  
-import javax.swing.DefaultListModel;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -28,9 +29,11 @@ import clase.Entrenamiento;
 import clase.Equipo;
 import clase.EstadoJugador;
 import clase.Jugador;
+import clase.Lesion;
 import clase.Partido;
 import clase.Posicion;
 import clase.TipoEntrenamiento;
+import hilos.AltaAutomatica;
 import jdbc.GestorBD;
 import util.GestorFotos;
 
@@ -76,7 +79,10 @@ public class VentanaDashboard extends JFrame {
 	private PanelEstadisticas panelEstadisticas;
 
 	// Enfermería
-	private DefaultListModel<String> modeloLesionados;
+	private List<Lesion> lesiones = new ArrayList<>();
+	private DefaultTableModel modeloLesiones;
+	private JTable tablaLesiones;
+	private Thread hiloAltas;
 	
 	public VentanaDashboard(List<Jugador> jugadores, List<Partido> partidos, Equipo equipo, List<Entrenamiento> entrenamientos) {
 		super("HoopsManager - Equipo-06");
@@ -103,6 +109,19 @@ public class VentanaDashboard extends JFrame {
 		add(pestanas);
  
 		actualizarTodo();
+
+		// Hilo que da de alta automáticamente a los jugadores recuperados (cada 5 segundos)
+		hiloAltas = new Thread(new AltaAutomatica(() -> comprobarAltas(), 5));
+		hiloAltas.setDaemon(true);
+		hiloAltas.start();
+
+		// Al cerrar la ventana el hilo se detiene
+		addWindowListener(new WindowAdapter() {
+			@Override
+			public void windowClosed(WindowEvent e) {
+				hiloAltas.interrupt();
+			}
+		});
 	}
  
 	/** Muestra la pestaña indicada (0 = Inicio, 1 = Roster, 2 = Calendario, ...). */
@@ -396,11 +415,30 @@ public class VentanaDashboard extends JFrame {
  
 		panel.add(new JLabel("Jugadores lesionados:"), BorderLayout.NORTH);
  
-		modeloLesionados = new DefaultListModel<>();
-		JList<String> lista = new JList<>(modeloLesionados);
-		panel.add(new JScrollPane(lista), BorderLayout.CENTER);
+		String[] columnas = { "Dorsal", "Jugador", "Lesión", "Inicio", "Recuperación estimada", "Días restantes" };
+		modeloLesiones = new DefaultTableModel(columnas, 0) {
+			private static final long serialVersionUID = 1L;
  
-		// TODO: con la clase Lesion, mostrar tipo de lesión y fecha de recuperación
+			@Override
+			public boolean isCellEditable(int fila, int columna) {
+				return false; // la tabla es solo para ver
+			}
+		};
+		tablaLesiones = new JTable(modeloLesiones);
+		tablaLesiones.setRowHeight(28);
+		panel.add(new JScrollPane(tablaLesiones), BorderLayout.CENTER);
+ 
+		// Abajo: botones
+		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER));
+		JButton btnRegistrar = new JButton("Registrar lesión");
+		JButton btnAlta = new JButton("Dar de alta");
+		panelBotones.add(btnRegistrar);
+		panelBotones.add(btnAlta);
+		panel.add(panelBotones, BorderLayout.SOUTH);
+ 
+		btnRegistrar.addActionListener(e -> registrarLesion());
+		btnAlta.addActionListener(e -> darDeAlta());
+ 
 		return panel;
 	}
  
@@ -691,11 +729,135 @@ public class VentanaDashboard extends JFrame {
 	}
 	
 	private void actualizarEnfermeria() {
-		modeloLesionados.clear();
-		for (Jugador j : jugadores) {
-			if (j.getEstado() == EstadoJugador.LESIONADO) {
-				modeloLesionados.addElement("#" + j.getDorsal() + " - " + j.getNombreCompleto() + " (" + j.getPosicion() + ")");
+		sincronizarLesiones();
+ 
+		modeloLesiones.setRowCount(0);
+		LocalDate hoy = LocalDate.now();
+ 
+		for (Lesion l : lesiones) {
+			String recuperacion = "Sin fecha";
+			String dias = "-";
+ 
+			if (l.getFechaEstimadaRecuperacion() != null) {
+				recuperacion = l.getFechaEstimadaRecuperacion().toString();
+				long d = ChronoUnit.DAYS.between(hoy, l.getFechaEstimadaRecuperacion());
+				if (d < 0) {
+					d = 0;
+				}
+				dias = String.valueOf(d);
 			}
+ 
+			modeloLesiones.addRow(new Object[] { l.getJugador().getDorsal(), l.getJugador().getNombreCompleto(),
+					l.getTipoLesion(), l.getFechaInicio(), recuperacion, dias });
+		}
+	}
+ 
+	/**
+	 * Mantiene la lista de lesiones coherente con el estado de los jugadores
+	 * (por ejemplo si se cambia el estado desde la ficha del Roster).
+	 */
+	private void sincronizarLesiones() {
+		// 1) Quitamos las lesiones de jugadores que ya no están lesionados o ya no existen
+		for (int i = lesiones.size() - 1; i >= 0; i--) {
+			Jugador j = lesiones.get(i).getJugador();
+			if (!jugadores.contains(j) || j.getEstado() != EstadoJugador.LESIONADO) {
+				lesiones.remove(i);
+			}
+		}
+ 
+		// 2) Los jugadores lesionados que no tengan lesión registrada reciben una por defecto
+		for (Jugador j : jugadores) {
+			if (j.getEstado() == EstadoJugador.LESIONADO && buscarLesion(j) == null) {
+				lesiones.add(new Lesion(siguienteIdLesion(), j, "Sin especificar", LocalDate.now(), null, ""));
+			}
+		}
+	}
+ 
+	private Lesion buscarLesion(Jugador jugador) {
+		for (Lesion l : lesiones) {
+			if (l.getJugador() == jugador) {
+				return l;
+			}
+		}
+		return null;
+	}
+ 
+	private int siguienteIdLesion() {
+		int max = 0;
+		for (Lesion l : lesiones) {
+			if (l.getId() > max) {
+				max = l.getId();
+			}
+		}
+		return max + 1;
+	}
+ 
+	/**
+	 * Lo llama el hilo AltaAutomatica (dentro del hilo de Swing).
+	 * Da de alta a los jugadores cuya fecha de recuperación ya ha llegado.
+	 */
+	private void comprobarAltas() {
+		LocalDate hoy = LocalDate.now();
+		String recuperados = "";
+ 
+		for (int i = lesiones.size() - 1; i >= 0; i--) {
+			Lesion l = lesiones.get(i);
+			LocalDate fecha = l.getFechaEstimadaRecuperacion();
+ 
+			// Las lesiones sin fecha no se dan de alta solas
+			if (fecha != null && !fecha.isAfter(hoy)) {
+				l.getJugador().setEstado(EstadoJugador.DISPONIBLE);
+				recuperados = recuperados + "- " + l.getJugador().getNombreCompleto() + "\n";
+				lesiones.remove(i);
+			}
+		}
+ 
+		if (!recuperados.isEmpty()) {
+			actualizarTodo();
+			JOptionPane.showMessageDialog(this, "Altas automáticas (fecha de recuperación alcanzada):\n" + recuperados);
+		}
+	}
+ 
+	private void registrarLesion() {
+		// Solo se pueden lesionar los jugadores que están disponibles
+		List<Jugador> disponibles = new ArrayList<>();
+		for (Jugador j : jugadores) {
+			if (j.getEstado() == EstadoJugador.DISPONIBLE) {
+				disponibles.add(j);
+			}
+		}
+		if (disponibles.isEmpty()) {
+			JOptionPane.showMessageDialog(this, "No hay jugadores disponibles para registrar una lesión.");
+			return;
+		}
+ 
+		VentanaLesion ventana = new VentanaLesion(this, disponibles);
+		ventana.setVisible(true); // el programa se queda aquí hasta que se cierra la ventana
+ 
+		Lesion nueva = ventana.getResultado();
+		if (nueva != null) {
+			nueva.setId(siguienteIdLesion());
+			nueva.getJugador().setEstado(EstadoJugador.LESIONADO);
+			lesiones.add(nueva);
+			actualizarTodo();
+		}
+	}
+ 
+	private void darDeAlta() {
+		int fila = tablaLesiones.getSelectedRow();
+		if (fila == -1) {
+			JOptionPane.showMessageDialog(this, "Selecciona primero una lesión de la tabla.");
+			return;
+		}
+ 
+		Lesion lesion = lesiones.get(fila);
+		int respuesta = JOptionPane.showConfirmDialog(this,
+				"¿Dar de alta a " + lesion.getJugador().getNombreCompleto() + "?", "Confirmar alta",
+				JOptionPane.YES_NO_OPTION);
+		if (respuesta == JOptionPane.YES_OPTION) {
+			lesion.getJugador().setEstado(EstadoJugador.DISPONIBLE);
+			lesiones.remove(lesion);
+			actualizarTodo();
 		}
 	}
 }
