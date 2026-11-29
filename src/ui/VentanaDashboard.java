@@ -2,6 +2,7 @@ package ui;
  
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -29,6 +30,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 import clase.Categoria;
@@ -309,6 +311,41 @@ public class VentanaDashboard extends JFrame {
 		};
 		//tabla partidos es una variable global, la utilizo en mi metodo
 		tablaPartidos = new JTable(modeloPartidos);
+		
+		// Coloreamos la columna Estado dependiendo del resultado
+		tablaPartidos.getColumnModel().getColumn(4).setCellRenderer(
+		        new DefaultTableCellRenderer() {
+
+		    private static final long serialVersionUID = 1L;
+
+		    @Override
+		    public Component getTableCellRendererComponent(
+		            JTable table, Object value, boolean isSelected,
+		            boolean hasFocus, int row, int column) {
+
+		        // Obtenemos el componente que representa la celda
+		        Component celda = super.getTableCellRendererComponent(
+		                table, value, isSelected, hasFocus, row, column);
+
+		        // Si el estado es Victoria, ponemos el texto en verde
+		        if (!isSelected && "Victoria".equals(value)) {
+		            celda.setForeground(new Color(0, 150, 0));
+
+		        // Si el estado es Derrota, ponemos el texto en rojo
+		        } else if (!isSelected && "Derrota".equals(value)) {
+		            celda.setForeground(Color.RED);
+
+		        // Para el resto de estados usamos el color normal
+		        // Si la fila está seleccionada, respetamos su color
+		        } else {
+		            celda.setForeground(isSelected
+		                    ? table.getSelectionForeground()
+		                    : table.getForeground());
+		        }
+
+		        return celda;
+		    }
+		});
 		
 		// Creamos los NUEVOS botones de gestión de partidos
 		JButton botonResultado = new JButton("Registrar resultado");
@@ -996,13 +1033,27 @@ public class VentanaDashboard extends JFrame {
 	    Partido proximoPartido = null;
 
 	    for (Partido p : partidos) {
+	    	// Valores por defecto de un partido sin resultado
 	    	String resultado = "-";
-			String estado = "Próximo";
+	    	String estado = "Pendiente";
 
-			if (p.tieneResultado()) {
-				resultado = p.getPuntosEquipo() + " - " + p.getPuntosRival();
-				estado = "Finalizado";
-			}
+	    	// Comprobamos si el partido tiene un resultado registrado
+	    	if (p.tieneResultado()) {
+
+	    	    // Obtenemos el marcador del partido
+	    	    resultado = p.getPuntosEquipo() + " - " + p.getPuntosRival();
+
+	    	    // Comprobamos si nuestro equipo ha ganado, perdido o empatado
+	    	    if (p.getPuntosEquipo() > p.getPuntosRival()) {
+	    	        estado = "Victoria";
+
+	    	    } else if (p.getPuntosEquipo() < p.getPuntosRival()) {
+	    	        estado = "Derrota";
+
+	    	    } else {
+	    	        estado = "Empate";
+	    	    }
+	    	}
 
 	        modeloPartidos.addRow(new Object[] {
 	            p.getFecha(), p.getRival(), p.getLocalizacion(), resultado, estado
