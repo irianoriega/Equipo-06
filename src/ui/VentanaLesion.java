@@ -21,7 +21,7 @@ import clase.Jugador;
 import clase.Lesion;
 
 
-// ventana para registrar una lesion nueva
+// ventana para registrar una lesion nueva o modificar una que ya existe
 //recibe la lista de jugadores desponibles y despues getResultado() devuelve la lesion creada o null si se cancela.
 
 
@@ -37,15 +37,34 @@ public class VentanaLesion extends JDialog {
 	private JTextField txtObservaciones;
 
 	private Lesion resultado = null;
+	// id y fecha de inicio de la lesion que se modifica (0 y hoy si es nueva)
+	private int idOriginal = 0;
+	private LocalDate fechaInicio = LocalDate.now();
 
 	public VentanaLesion(JFrame padre, List<Jugador> candidatos) {
-		
-		super(padre, "Registrar lesión", true); 
+		this(padre, candidatos, null);
+	}
+
+	// con lesion != null es para modificarla
+	public VentanaLesion(JFrame padre, List<Jugador> candidatos, Lesion lesion) {
+
+		super(padre, lesion == null ? "Registrar lesión" : "Modificar lesión", true);
 		// padre = ventana a la que pertenece
 		// true = ventana modal (bloquea la de atrás hasta que se cierra)
 		this.candidatos = candidatos;
 
 		crearComponentes();
+
+		// si se modifica, se rellenan los campos con sus datos
+		if (lesion != null) {
+			idOriginal = lesion.getId();
+			fechaInicio = lesion.getFechaInicio();
+			txtTipo.setText(lesion.getTipoLesion());
+			if (lesion.getFechaEstimadaRecuperacion() != null) {
+				txtFechaRecuperacion.setText(lesion.getFechaEstimadaRecuperacion().toString());
+			}
+			txtObservaciones.setText(lesion.getObservaciones());
+		}
 
 		pack();
 		setLocationRelativeTo(padre);
@@ -113,11 +132,11 @@ public class VentanaLesion extends JDialog {
 		}
 
 		Jugador jugador = candidatos.get(cmbJugador.getSelectedIndex());
-		resultado = new Lesion(0, jugador, tipo, LocalDate.now(), fechaRecuperacion, txtObservaciones.getText());
+		resultado = new Lesion(idOriginal, jugador, tipo, fechaInicio, fechaRecuperacion, txtObservaciones.getText());
 		dispose();
 	}
 
-	// Devuelve la lesión creada, o null si se ha cancelado.
+	// Devuelve la lesión creada o modificada, o null si se ha cancelado.
 	public Lesion getResultado() {
 		return resultado;
 	}

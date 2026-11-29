@@ -908,6 +908,37 @@ public class GestorBD {
 		}
 	}
 
+	// modifica la lesion con ese id (el jugador no cambia)
+	public static boolean actualizarLesion(Lesion lesion) {
+		try {
+			Connection conn = conectar();
+
+			PreparedStatement stmt = conn.prepareStatement(
+					"UPDATE Lesion SET tipo_lesion = ?, fecha_inicio = ?, fecha_estimada_recuperacion = ?, "
+							+ "observaciones = ? WHERE id = ?;");
+			stmt.setString(1, lesion.getTipoLesion());
+			stmt.setString(2, lesion.getFechaInicio().toString());
+			if (lesion.getFechaEstimadaRecuperacion() != null) {
+				stmt.setString(3, lesion.getFechaEstimadaRecuperacion().toString());
+			} else {
+				stmt.setNull(3, Types.VARCHAR);
+			}
+			stmt.setString(4, lesion.getObservaciones());
+			stmt.setInt(5, lesion.getId());
+
+			int filas = stmt.executeUpdate();
+			boolean actualizado = filas > 0;
+
+			stmt.close();
+			conn.close();
+			return actualizado;
+
+		} catch (SQLException e) {
+			System.err.println("Ha habido un error de JDBC/SQL al actualizar la lesión " + e.getMessage());
+			return false;
+		}
+	}
+
 	// borra la lesion (se usa al dar de alta)
 	public static boolean eliminarLesion(int id) {
 		try {

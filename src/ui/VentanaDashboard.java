@@ -619,12 +619,15 @@ public class VentanaDashboard extends JFrame {
 		// Abajo: botones
 		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER));
 		JButton btnRegistrar = new JButton("Registrar lesión");
+		JButton btnModificarLesion = new JButton("Modificar lesión");
 		JButton btnAlta = new JButton("Dar de alta");
 		panelBotones.add(btnRegistrar);
+		panelBotones.add(btnModificarLesion);
 		panelBotones.add(btnAlta);
 		panel.add(panelBotones, BorderLayout.SOUTH);
- 
+
 		btnRegistrar.addActionListener(e -> registrarLesion());
+		btnModificarLesion.addActionListener(e -> modificarLesion());
 		btnAlta.addActionListener(e -> darDeAlta());
  
 		return panel;
@@ -1175,6 +1178,36 @@ public class VentanaDashboard extends JFrame {
 		}
 	}
  
+	// el jugador no se puede cambiar, solo el tipo, la fecha de recuperacion y las observaciones
+	private void modificarLesion() {
+		int fila = tablaLesiones.getSelectedRow();
+		if (fila == -1) {
+			JOptionPane.showMessageDialog(this, "Selecciona primero una lesión de la tabla.");
+			return;
+		}
+
+		Lesion seleccionada = lesiones.get(fila);
+		List<Jugador> lesionado = new ArrayList<>();
+		lesionado.add(seleccionada.getJugador());
+
+		VentanaLesion ventana = new VentanaLesion(this, lesionado, seleccionada);
+		ventana.setVisible(true);
+
+		Lesion modificada = ventana.getResultado(); // tiene el mismo id
+		if (modificada == null) {
+			return;
+		}
+
+		if (GestorBD.actualizarLesion(modificada)) {
+			seleccionada.setTipoLesion(modificada.getTipoLesion());
+			seleccionada.setFechaEstimadaRecuperacion(modificada.getFechaEstimadaRecuperacion());
+			seleccionada.setObservaciones(modificada.getObservaciones());
+			actualizarTodo();
+		} else {
+			mostrarErrorBD("modificar la lesión");
+		}
+	}
+
 	private void darDeAlta() {
 		int fila = tablaLesiones.getSelectedRow();
 		if (fila == -1) {
