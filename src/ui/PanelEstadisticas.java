@@ -22,11 +22,11 @@ import javax.swing.table.DefaultTableModel;
 import clase.Entrenamiento;
 import clase.Jugador;
 import clase.Partido;
-import javax.swing.table.DefaultTableModel;
+import logica.EstadisticasRecursivas;
 
 
 public class PanelEstadisticas extends JPanel {
-	
+
 	//PESTAÑA ESTADISTICAS DE LOS JUGADORES
 
 	private static final long serialVersionUID = 1L;
@@ -115,7 +115,7 @@ public class PanelEstadisticas extends JPanel {
 		return tabla;
 	}
 
-	
+
 	//metodo para volver a leer las listas y actualizar todo
 	public void actualizar() {
 		actualizarTablaJugadores();
@@ -139,8 +139,8 @@ public class PanelEstadisticas extends JPanel {
 		}
 	}
 
-	
-	
+
+
 	//metodo para calcular el resumen del equipo y los datos del grafico a partir de los partidos que ya tienen resultado
 	private void actualizarPartidos() {
 		List<String> rivales = new ArrayList<>();
@@ -148,8 +148,6 @@ public class PanelEstadisticas extends JPanel {
 
 		int victorias = 0;
 		int derrotas = 0;
-		int totalFavor = 0;
-		int totalContra = 0;
 
 		for (Partido p : partidos) {
 			if (p.tieneResultado()) { // solo los partidos ya jugados
@@ -159,8 +157,6 @@ public class PanelEstadisticas extends JPanel {
 				rivales.add(String.valueOf(p.getRival()));
 				puntosEquipo.add(favor);
 
-				totalFavor += favor;
-				totalContra += contra;
 				if (favor > contra) {
 					victorias++;
 				} else if (favor < contra) {
@@ -168,11 +164,16 @@ public class PanelEstadisticas extends JPanel {
 				}
 			}
 		}
-		
+
 
 		int jugados = rivales.size();
-		
-		actualizarEstadisticasEquipo(jugados, victorias, derrotas, totalFavor, totalContra);
+
+		// Cálculos recursivos (paquete logica)
+		int totalFavor = EstadisticasRecursivas.puntosAFavorR(partidos, 0);
+		int totalContra = EstadisticasRecursivas.puntosEnContraR(partidos, 0);
+		int racha = EstadisticasRecursivas.rachaVictoriasR(partidos, partidos.size() - 1);
+
+		actualizarEstadisticasEquipo(jugados, victorias, derrotas, totalFavor, totalContra, racha);
 
 		// Le pasamos los datos al gráfico y le decimos que se redibuje
 		grafico.setDatos(rivales, puntosEquipo);
@@ -265,45 +266,55 @@ public class PanelEstadisticas extends JPanel {
 		}
 	}
 	//aqui finaliza la clase interna para crear el grafico, y el uso de claude
-	
-	
+
+
 	// PESTAÑA ESTADISTICAS DEL EQUIPO
-    private DefaultTableModel modeloEquipo;
+	private DefaultTableModel modeloEquipo;
 
-    // pestaña del equipo (resumen con los resultados del calendario)
-    private JPanel crearPanelEquipo() {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createTitledBorder("Resumen de la temporada"));
+	// pestaña del equipo (resumen con los resultados del calendario)
+	private JPanel crearPanelEquipo() {
+		JPanel panel = new JPanel(new BorderLayout());
+		panel.setBackground(Color.WHITE);
+		panel.setBorder(BorderFactory.createTitledBorder("Resumen de la temporada"));
 
-        modeloEquipo = new DefaultTableModel(new Object[]{"Estadística", "Valor"}, 0) {
-            @Override
-            public boolean isCellEditable(int fila, int columna) {
-                return false;
-            }
-        };
-        modeloEquipo.addRow(new Object[]{"Partidos jugados", "-"});
-        modeloEquipo.addRow(new Object[]{"Victorias", "-"});
-        modeloEquipo.addRow(new Object[]{"Derrotas", "-"});
-        modeloEquipo.addRow(new Object[]{"Puntos a favor por partido", "-"});
-        modeloEquipo.addRow(new Object[]{"Puntos en contra por partido", "-"});
+		modeloEquipo = new DefaultTableModel(new Object[]{"Estadística", "Valor"}, 0) {
+			@Override
+			public boolean isCellEditable(int fila, int columna) {
+				return false;
+			}
+		};
+		modeloEquipo.addRow(new Object[]{"Partidos jugados", "-"});
+		modeloEquipo.addRow(new Object[]{"Victorias", "-"});
+		modeloEquipo.addRow(new Object[]{"Derrotas", "-"});
+		modeloEquipo.addRow(new Object[]{"Puntos a favor por partido", "-"});
+		modeloEquipo.addRow(new Object[]{"Puntos en contra por partido", "-"});
+		modeloEquipo.addRow(new Object[]{"Racha de victorias", "-"});
 
-        JTable tabla = new JTable(modeloEquipo);
-        tabla.setRowHeight(28);
-        panel.add(new JScrollPane(tabla), BorderLayout.CENTER);
-        return panel;
-    }
+		JTable tabla = new JTable(modeloEquipo);
+		tabla.setRowHeight(28);
+		panel.add(new JScrollPane(tabla), BorderLayout.CENTER);
+		return panel;
+	}
 
-    // llama a este método donde antes hacías los setText de las etiquetas
-    private void actualizarEstadisticasEquipo(int jugados, int victorias, int derrotas,
-                                              double totalFavor, double totalContra) {
-        double mediaFavor = jugados == 0 ? 0 : totalFavor / jugados;
-        double mediaContra = jugados == 0 ? 0 : totalContra / jugados;
+	// llama a este método donde antes hacías los setText de las etiquetas
+	private void actualizarEstadisticasEquipo(int jugados, int victorias, int derrotas,
+			double totalFavor, double totalContra, int racha) {
+		double mediaFavor;
+		double mediaContra;
 
-        modeloEquipo.setValueAt(jugados, 0, 1);
-        modeloEquipo.setValueAt(victorias, 1, 1);
-        modeloEquipo.setValueAt(derrotas, 2, 1);
-        modeloEquipo.setValueAt(String.format("%.1f", mediaFavor), 3, 1);
-        modeloEquipo.setValueAt(String.format("%.1f", mediaContra), 4, 1);
-    }
+		if (jugados == 0) {
+			mediaFavor = 0;
+			mediaContra = 0;
+		} else {
+			mediaFavor = totalFavor / jugados;
+			mediaContra = totalContra / jugados;
+		}
+
+		modeloEquipo.setValueAt(jugados, 0, 1);
+		modeloEquipo.setValueAt(victorias, 1, 1);
+		modeloEquipo.setValueAt(derrotas, 2, 1);
+		modeloEquipo.setValueAt(String.format("%.1f", mediaFavor), 3, 1);
+		modeloEquipo.setValueAt(String.format("%.1f", mediaContra), 4, 1);
+		modeloEquipo.setValueAt(racha, 5, 1);
+	}
 }
