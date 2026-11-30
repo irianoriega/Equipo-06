@@ -19,6 +19,7 @@ import javax.swing.border.EmptyBorder;
 
 import clase.Jugador;
 import clase.Lesion;
+import util.Estilo;
 
 
 // ventana para registrar una lesion nueva o modificar una que ya existe
@@ -66,6 +67,7 @@ public class VentanaLesion extends JDialog {
 			txtObservaciones.setText(lesion.getObservaciones());
 		}
 
+		Estilo.aplicar(getContentPane()); // colores y fuentes como VentanaInicio 
 		pack();
 		setLocationRelativeTo(padre);
 	}
@@ -97,6 +99,7 @@ public class VentanaLesion extends JDialog {
 		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER));
 		JButton btnGuardar = new JButton("Guardar");
 		JButton btnCancelar = new JButton("Cancelar");
+		Estilo.botonSecundario(btnCancelar); // botón secundario: blanco con borde azul
 		panelBotones.add(btnGuardar);
 		panelBotones.add(btnCancelar);
 		add(panelBotones, BorderLayout.SOUTH);

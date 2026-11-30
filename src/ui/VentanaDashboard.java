@@ -47,6 +47,7 @@ import jdbc.GestorBD;
 import util.GestorFotos;
 
 import javax.swing.BorderFactory;
+import util.Estilo;
 
 public class VentanaDashboard extends JFrame {
 
@@ -127,15 +128,19 @@ public class VentanaDashboard extends JFrame {
  
 		// Las pestañas
 		pestanas = new JTabbedPane();
-		pestanas.addTab("Inicio", crearPanelInicio());
-		pestanas.addTab("Roster", crearPanelRoster());
-		pestanas.addTab("Calendario", crearPanelCalendario());
-		pestanas.addTab("Entrenamientos", crearPanelEntrenamientos());
-		pestanas.addTab("Estadísticas", crearPanelEstadisticas());
-		pestanas.addTab("Enfermería", crearPanelEnfermeria());
-		pestanas.addTab("Opciones", crearPanelOpciones());
+		
+		pestanas.addTab("Inicio", Estilo.conCabecera("Resumen", "Próximo partido, líderes y estado de la plantilla", crearPanelInicio()));
+		pestanas.addTab("Roster", Estilo.conCabecera("Plantilla", "Gestiona los jugadores", crearPanelRoster()));
+		pestanas.addTab("Calendario", Estilo.conCabecera("Partidos", "Consulta y registra los partidos", crearPanelCalendario()));
+		pestanas.addTab("Entrenamientos", Estilo.conCabecera("Entrenamientos", "Organiza las sesiones de entrenamiento", crearPanelEntrenamientos()));
+		pestanas.addTab("Estadísticas", Estilo.conCabecera("Estadísticas", "Consulta el rendimiento del equipo", crearPanelEstadisticas()));
+		pestanas.addTab("Enfermería", Estilo.conCabecera("Lesiones", "Controla el estado de los jugadores", crearPanelEnfermeria()));
+		pestanas.addTab("Opciones", Estilo.conCabecera("Configuración", "Datos y logo del equipo", crearPanelOpciones()));
 
 		add(pestanas);
+
+		// Colores y fuentes como VentanaInicio 
+		Estilo.aplicar(getContentPane());
 
 		mostrarEquipo();
 		actualizarTodo();
@@ -164,10 +169,7 @@ public class VentanaDashboard extends JFrame {
 		JPanel panel = new JPanel(new BorderLayout(10, 10));
 		panel.setBorder(new EmptyBorder(15, 15, 15, 15));
  
-		// bienvenida
-		JLabel lblBienvenida = new JLabel("Bienvenido a HoopsManager - Gestión de tu equipo de baloncesto",
-				JLabel.CENTER);
-		panel.add(lblBienvenida, BorderLayout.NORTH);
+		// (el título de la pestaña ahora lo pone Estilo.conCabecera en el constructor)
  
 		JPanel centro = new JPanel(new GridLayout(1, 3, 10, 10));
  
@@ -736,6 +738,7 @@ public class VentanaDashboard extends JFrame {
 		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER));
 		JButton btnGuardar = new JButton("Guardar cambios");
 		JButton btnDeshacer = new JButton("Deshacer cambios");
+		Estilo.botonSecundario(btnDeshacer); // botón secundario: blanco con borde azul
 		panelBotones.add(btnGuardar);
 		panelBotones.add(btnDeshacer);
 		panel.add(panelBotones, BorderLayout.SOUTH);

@@ -5,14 +5,16 @@ import java.awt.Component;
 import javax.swing.JProgressBar;
 import javax.swing.JTable;
 import javax.swing.table.TableCellRenderer;
+import util.Estilo;
 
-// pinta una celda con texto "x/y" (por ejemplo "3/5") como una barra de progreso
+
 public class RendererProgreso extends JProgressBar implements TableCellRenderer {
 
 	private static final long serialVersionUID = 1L;
 
 	public RendererProgreso() {
 		setStringPainted(true); // el texto "3/5" se ve encima de la barra
+		setForeground(Estilo.AZUL); // la barra se rellena en azul, como el resto de la aplicación
 	}
 
 	@Override

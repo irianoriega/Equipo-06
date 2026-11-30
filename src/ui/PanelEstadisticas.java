@@ -21,6 +21,7 @@ import clase.Entrenamiento;
 import clase.Jugador;
 import clase.Partido;
 import logica.EstadisticasRecursivas;
+import util.Estilo;
 
 
 public class PanelEstadisticas extends JPanel {
@@ -75,7 +76,7 @@ public class PanelEstadisticas extends JPanel {
 		panelGrafico.setPreferredSize(new Dimension(0, 250));
 
 		JLabel titulo = new JLabel("  Puntos por partido (según el calendario)");
-		titulo.setFont(new Font("Calibri", Font.BOLD, 14));
+		titulo.setFont(Estilo.FUENTE_NEGRITA);
 		panelGrafico.add(titulo, BorderLayout.NORTH);
 
 		grafico = new GraficoBarras();
@@ -242,7 +243,7 @@ public class PanelEstadisticas extends JPanel {
 				int x = margenIzq + i * anchoHueco + (anchoHueco - anchoBarra) / 2;
 				int y = margenArriba + altoZona - altoBarra;
 
-				g.setColor(new Color(38, 132, 245));
+				g.setColor(Estilo.AZUL);
 				g.fillRect(x, y, anchoBarra, altoBarra);
 
 				// Valor encima de la barra

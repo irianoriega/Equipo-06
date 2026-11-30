@@ -16,6 +16,7 @@ import util.GestorFotos;
 import clase.LocalizacionPartido;
 import java.awt.Color;
 import java.awt.Dimension;
+import util.Estilo;
 
 // Formulario para añadir y modificar partidos
 public class VentanaPartido extends JDialog {
@@ -69,6 +70,9 @@ public class VentanaPartido extends JDialog {
 
         // Cerramos unicamente el formulario, no toda la aplicacion
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+
+        // Colores y fuentes como VentanaInicio 
+        Estilo.aplicar(getContentPane());
 
         // Ajustamos el tamaño de la ventana a sus componentes
         pack();
@@ -137,6 +141,7 @@ public class VentanaPartido extends JDialog {
 
         JButton btnGuardar = new JButton("Guardar");
         JButton btnCancelar = new JButton("Cancelar");
+        Estilo.botonSecundario(btnCancelar); // botón secundario: blanco con borde azul
 
         botones.add(btnGuardar);
         botones.add(btnCancelar);

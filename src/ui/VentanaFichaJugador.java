@@ -25,6 +25,7 @@ import clase.EstadoJugador;
 import clase.Jugador;
 import clase.Posicion;
 import util.GestorFotos;
+import util.Estilo;
  
 /**
  * Ventana con la ficha de un jugador.
@@ -89,6 +90,7 @@ public class VentanaFichaJugador extends JDialog {
 			bloquearCampos();
 		}
  
+		Estilo.aplicar(getContentPane()); // colores y fuentes como VentanaInicio 
 		pack();
 		setLocationRelativeTo(padre); // centrada respecto a la ventana principal
 	}
@@ -99,6 +101,8 @@ public class VentanaFichaJugador extends JDialog {
 		// Panel de arriba: título
 		JLabel lblTitulo = new JLabel("Ficha del jugador", JLabel.CENTER);
 		lblTitulo.setBorder(new EmptyBorder(10, 10, 5, 10));
+		lblTitulo.setFont(Estilo.FUENTE_TITULO); // título azul, como en VentanaInicio
+		lblTitulo.setForeground(Estilo.AZUL);
 		add(lblTitulo, BorderLayout.NORTH);
 		
 		//foto
@@ -162,6 +166,7 @@ public class VentanaFichaJugador extends JDialog {
 		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 		btnGuardar = new JButton("Guardar cambios");
 		btnCancelar = new JButton("Cancelar");
+		Estilo.botonSecundario(btnCancelar); // botón secundario: blanco con borde azul
 		panelBotones.add(btnGuardar);
 		panelBotones.add(btnCancelar);
 		add(panelBotones, BorderLayout.SOUTH);

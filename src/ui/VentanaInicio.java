@@ -24,6 +24,7 @@ import clase.Entrenamiento;
 import clase.Equipo;
 import clase.Jugador;
 import clase.Partido;
+import util.Estilo;
 
  //Ventana de inicio  de HoopsManager.
  //Aqui tenemos una barra lateral con accesos rápidos a las distintas secciones.
@@ -41,12 +42,7 @@ public class VentanaInicio extends JFrame {
 	private static final int PESTANA_ENFERMERIA = 5;
 	private static final int PESTANA_OPCIONES = 6;
 
-	// creamos los colores que vamos a usar:
-	//He usado la IA para sacar los numeritos de los colores
-	private static final Color AZUL = new Color(25, 118, 210);
-	private static final Color FONDO_LATERAL = new Color(240, 242, 245);
-	private static final Color BORDE_TARJETA = new Color(210, 214, 220);
-	private static final Color TARJETA_RESALTADA = new Color(232, 240, 254);
+	
 
 	// creamos las variables con los datos que se pasan al Dashboard, 
 	private List<Jugador> jugadores;
@@ -84,7 +80,7 @@ public class VentanaInicio extends JFrame {
 		JPanel panel = new JPanel(new BorderLayout());
 		
 		//configuracion general del panel lateral 
-		panel.setBackground(FONDO_LATERAL);
+		panel.setBackground(Estilo.FONDO_LATERAL);
 		panel.setBorder(new EmptyBorder(15, 10, 15, 10));
 		panel.setPreferredSize(new Dimension(190, 0)); //le ponemos un ancho fijo
 		//arriba queremos que aparezca el nombre de la app y los botones de navegacion;
@@ -119,7 +115,7 @@ public class VentanaInicio extends JFrame {
 		panel.add(panelArriba, BorderLayout.NORTH);
 
 		// Resultamos el boton de inicio porque estamos ahi
-		btnInicio.setBackground(AZUL);
+		btnInicio.setBackground(Estilo.AZUL);
 		btnInicio.setForeground(Color.WHITE);
 
 		// en la parte de ABAJO queremos poner los botones de configuracion y salir
@@ -202,12 +198,12 @@ public class VentanaInicio extends JFrame {
 		tarjeta.setBackground(Color.WHITE);
 		//Aqui he usado IA PARA SABER COMO PONER EL BORDE 
 		tarjeta.setBorder(BorderFactory.createCompoundBorder(
-				BorderFactory.createLineBorder(BORDE_TARJETA), new EmptyBorder(10, 10, 10, 10)));
+				BorderFactory.createLineBorder(Estilo.BORDE_TARJETA), new EmptyBorder(10, 10, 10, 10)));
 		
 		tarjeta.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		JLabel lblTitulo = new JLabel(titulo, JLabel.CENTER);
 		lblTitulo.setFont(new Font("Arial", Font.BOLD, 17));
-		lblTitulo.setForeground(AZUL);
+		lblTitulo.setForeground(Estilo.AZUL);
 		lblTitulo.setVerticalAlignment(JLabel.BOTTOM); 
 		JLabel lblDescripcion = new JLabel(descripcion, JLabel.CENTER);
 		lblDescripcion.setForeground(Color.GRAY);
@@ -227,7 +223,7 @@ public class VentanaInicio extends JFrame {
 			//cuando pasa el raton hacemos que se resalte
 			@Override
 			public void mouseEntered(MouseEvent e) {
-				tarjeta.setBackground(TARJETA_RESALTADA); 
+				tarjeta.setBackground(Estilo.TARJETA_RESALTADA); 
 			}
 			//cuando sale el raton volvemos a su color 
 			@Override
@@ -242,7 +238,7 @@ public class VentanaInicio extends JFrame {
 	private JButton crearBotonLateral(String texto) {
 		JButton boton = new JButton(texto);
 		boton.setHorizontalAlignment(JButton.LEFT); // para que el texto aparezca alineado a la izquierda
-		boton.setBackground(FONDO_LATERAL);
+		boton.setBackground(Estilo.FONDO_LATERAL);
 		boton.setBorderPainted(false);
 		boton.setOpaque(true);		
 		return boton;

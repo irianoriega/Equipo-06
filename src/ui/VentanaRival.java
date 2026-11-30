@@ -21,6 +21,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 
 import clase.Rival;
 import util.GestorFotos;
+import util.Estilo;
 
 // formulario para crear un rival o cambiar su nombre y su logo
 public class VentanaRival extends JDialog {
@@ -48,6 +49,7 @@ public class VentanaRival extends JDialog {
 		}
 		lblLogo.setIcon(GestorFotos.cargarLogo(rutaLogoActual, 100));
 
+		Estilo.aplicar(getContentPane()); // colores y fuentes como VentanaInicio
 		pack();
 		setLocationRelativeTo(padre);
 	}
@@ -85,6 +87,7 @@ public class VentanaRival extends JDialog {
 		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 		JButton btnGuardar = new JButton("Guardar");
 		JButton btnCancelar = new JButton("Cancelar");
+		Estilo.botonSecundario(btnCancelar); // botón secundario: blanco con borde azul
 		panelBotones.add(btnGuardar);
 		panelBotones.add(btnCancelar);
 		add(panelBotones, BorderLayout.SOUTH);

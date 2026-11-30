@@ -20,6 +20,7 @@ import javax.swing.border.EmptyBorder;
 
 import clase.Entrenamiento;
 import clase.TipoEntrenamiento;
+import util.Estilo;
 
 
 // Formulario de un entrenamiento. Sirve para dos cosas:
@@ -61,6 +62,7 @@ public class VentanaEntrenamiento extends JDialog {
 			txtObservaciones.setText(entrenamiento.getObservaciones());
 		}
 
+		Estilo.aplicar(getContentPane()); // colores y fuentes como VentanaInicio 
 		setSize(420, 300);
 		setLocationRelativeTo(padre); // centrada respecto a la ventana de detras
 	}
@@ -93,6 +95,7 @@ public class VentanaEntrenamiento extends JDialog {
 		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 		JButton btnGuardar = new JButton("Guardar");
 		JButton btnCancelar = new JButton("Cancelar");
+		Estilo.botonSecundario(btnCancelar); // botón secundario: blanco con borde azul
 		panelBotones.add(btnGuardar);
 		panelBotones.add(btnCancelar);
 		add(panelBotones, BorderLayout.SOUTH);
